@@ -42,9 +42,20 @@ double? tryParseShares(String s) {
   return double.tryParse(t);
 }
 
+/// Process-wide counter appended to generated ids. [DateTime.now()] has
+/// coarse granularity on some machines — back-to-back calls routinely return
+/// the same microsecond — so a bare timestamp is NOT a unique id: two
+/// objects built in the same microsecond used to get the SAME id, which
+/// collapsed the solver's id-keyed maps (a contributor's shares vanished
+/// from `remaining`) and made a solvable draw report noSolution. That is the
+/// flaky CI failure of Build #5 (the solver itself is deterministic and
+/// solves the demo tower on attempt 1 with unique ids). The strictly
+/// increasing counter makes every generated id unique within the process,
+/// whatever the clock does.
+int _uidCounter = 0;
+
 String _uid() =>
-    DateTime.now().microsecondsSinceEpoch.toString() +
-    (1000 + (DateTime.now().millisecond % 900)).toString();
+    '${DateTime.now().microsecondsSinceEpoch}_${++_uidCounter}';
 
 /// A real-estate unit (shop or apartment) with an approved share value.
 class RealEstateUnit {
