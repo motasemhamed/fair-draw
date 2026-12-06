@@ -165,7 +165,7 @@ class _SwapsScreenState extends State<SwapsScreen> {
   Future<void> _createSwap() async {
     final draw = widget.state.approvedDraw!;
     // Contributor -> their units in the approved draw.
-    Map<String, List<RealEstateUnit>> unitsOf(String contributorId) {
+    Map<String, RealEstateUnit> unitsOf(String contributorId) {
       final map = <String, RealEstateUnit>{};
       for (final alloc in draw.allocations) {
         if (alloc.items.any((i) => i.contributorId == contributorId)) {

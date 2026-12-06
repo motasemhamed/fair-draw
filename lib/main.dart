@@ -63,7 +63,7 @@ class QuraaApp extends StatelessWidget {
           backgroundColor: kOrange,
           foregroundColor: Colors.white,
         ),
-        cardTheme: CardTheme(
+        cardTheme: CardThemeData(
           color: Colors.white,
           elevation: 1,
           shape:
@@ -394,7 +394,7 @@ class DashboardScreen extends StatelessWidget {
               StatCard(
                   label: 'إجمالي الأسهم',
                   value: fmtShares(state.totalContributorShares),
-                  icon: Icons.pie_chart_outlined,
+                  icon: Icons.pie_chart_outline,
                   color: kOrange),
               StatCard(
                   label: 'الوحدات المخصصة',
