@@ -191,6 +191,125 @@ void main() {
     });
   });
 
+  group('parseUnitsRows — real units file format (12 columns)', () {
+    // Mirrors upload-363bd16e.xlsx: two headerless positional columns
+    // (type, floor), then رقم الوحدة، م/غ، الاسم، مساحة الوحدة (م²)،
+    // سعر المتر (ج)، قيمة العين الكلية (ج)، المساحة المدفوعة (م²)،
+    // المساحة المتبقية (م²)، القيمة المتبقية (ج)، القيمة المتبقية
+    // مقدرة بالسهم. The real file itself is NOT in the repo; the counts
+    // below were verified against it with an independent Python
+    // cross-check (Sheet1: 156 imported, 21 zero-share skipped,
+    // 0 errors, remaining-values sum 973,783,656, 6-decimal shares
+    // sum 170.491999; Sheet3: 156 imported, 2 skipped).
+    final header = [
+      '', '', 'رقم الوحدة', 'م/غ', 'الاسم', 'مساحة الوحدة (م²)',
+      'سعر المتر (ج)', 'قيمة العين الكلية (ج)', 'المساحة المدفوعة (م²)',
+      'المساحة المتبقية (م²)', 'القيمة المتبقية (ج)',
+      'القيمة المتبقية مقدرة بالسهم',
+    ];
+
+    test('imports with composite codes and maps all 12 columns', () {
+      final r = parseUnitsRows([
+        header,
+        [
+          'محلات', 'الدور الأرضي', '1', '', '', '97', '275600',
+          '26733200', '0', '97', '26733200', '4.680502395287686',
+        ],
+        [
+          'محلات', 'الدور الأرضي', '2', '', '', '58', '240500',
+          '13949000', '0', '58', '13949000', '2.442218960388877',
+        ],
+        // Fully settled unit — zero shares: skipped, listed, no error.
+        [
+          'محلات', 'الدور الأرضي', '13', '', '', '50', '195000',
+          '9750000', '0', '0', '0', '0',
+        ],
+        // Same plain number «1» as the first row, but a different
+        // floor/type — a different composite code, no duplicate error.
+        [
+          'شقق سكنية', 'الدور الأول علوي', '1', 'م', 'أحمد', '120',
+          '36000', '4320000', '10', '110', '3960000', '0.693',
+        ],
+        ['', '', '', '', '', '', '', '', '', '', '', ''],
+      ]);
+      expect(r.hasErrors, isFalse);
+      expect(r.errors, isEmpty);
+      expect(r.units.length, 3);
+      expect(r.skipped.length, 2);
+
+      final shop = r.units.firstWhere(
+          (u) => u.number == 'محلات - الدور الأرضي - 1');
+      expect(shop.type, 'shop');
+      expect(shop.floorLabel, 'الدور الأرضي');
+      expect(shop.floor, 0);
+      expect(shop.area, 97);
+      expect(shop.meterValue, 275600);
+      expect(shop.pricePerM2, 275600);
+      expect(shop.value, 26733200);
+      expect(shop.paidArea, 0);
+      expect(shop.remainingArea, 97);
+      expect(shop.remainingValue, 26733200);
+      expect(shop.owner, '');
+      expect(shop.flag, '');
+      // 4.680502395287686 → rounded to 6 decimals (4.680502) → 4681
+      // milli-shares (nearest milli above 4680.5).
+      expect(shop.shares, 4681);
+
+      final flat = r.units
+          .firstWhere((u) => u.number == 'شقق سكنية - الدور الأول علوي - 1');
+      expect(flat.type, 'apartment');
+      expect(flat.owner, 'أحمد');
+      expect(flat.flag, 'م');
+      expect(flat.paidArea, 10);
+      expect(flat.remainingArea, 110);
+      expect(flat.remainingValue, 3960000);
+      expect(flat.shares, 693);
+
+      // 4681 + 2442 + 693
+      expect(r.totalUnitShares, 7816);
+      expect(
+          r.units.fold(0.0, (s, u) => s + u.remainingValue), 44642200);
+
+      final reasons = r.skipped.map((s) => s.reason).join('\n');
+      expect(reasons, contains('أسهم صفرية (مسددة بالكامل)'));
+      expect(reasons, contains('الدور الأرضي - 13'));
+      expect(reasons, contains('صف فارغ'));
+    });
+
+    test('duplicate composite, non-numeric, negative and empty code are blocking errors', () {
+      final r = parseUnitsRows([
+        header,
+        [
+          'محلات', 'الدور الأرضي', '1', '', '', '97', '275600',
+          '26733200', '0', '97', '26733200', '1.5',
+        ],
+        [
+          'محلات', 'الدور الأرضي', '1', '', '', '97', '275600',
+          '26733200', '0', '97', '26733200', '1.5',
+        ],
+        [
+          'محلات', 'الدور الأرضي', '3', '', '', '31', '210600',
+          '6528600', '0', '31', '6528600', 'abc',
+        ],
+        [
+          'محلات', 'الدور الأرضي', '4', '', '', '62', '195000',
+          '12090000', '0', '62', '12090000', '-1',
+        ],
+        [
+          'محلات', 'الدور الأرضي', '', '', '', '62', '195000',
+          '12090000', '0', '62', '12090000', '2.1',
+        ],
+      ]);
+      expect(r.units.length, 1);
+      expect(r.errors.length, 4);
+      final msgs = r.errors.map((e) => e.message).join('\n');
+      expect(msgs, contains('رقم وحدة مكرر'));
+      expect(msgs, contains('غير صحيح'));
+      expect(msgs, contains('سالباً'));
+      expect(msgs, contains('رقم الوحدة فارغ'));
+    });
+  });
+
   group('Solver with decimal shares', () {
     test('accepts duplicate contributor names (distinguished by serial)', () {
       final units = [

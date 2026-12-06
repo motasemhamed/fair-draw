@@ -151,7 +151,7 @@ void main() {
     });
 
     test('exact one-to-one match solves; mismatch does not', () {
-      const s = DrawSettings(splitAllowed: false, coOwnershipAllowed: false);
+      final s = DrawSettings(splitAllowed: false, coOwnershipAllowed: false);
       final ok = LotterySolver.solve(
           units: [unit('U1', 50), unit('U2', 50)],
           contributors: [contributor('A', 50), contributor('B', 50)],

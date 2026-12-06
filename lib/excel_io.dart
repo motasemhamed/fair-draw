@@ -26,7 +26,32 @@
 //     holders with the same name (e.g. «ورثة»); they are distinct people,
 //     distinguished by مسلسل.
 //   * Negative or non-numeric shares are BLOCKING errors.
-import 'dart:convert';
+//
+// Units import — matched to the REAL units file
+// (upload-363bd16e.xlsx, 12 columns, header row first):
+//   * The first two columns have NO headers: col 0 = النوع
+//     («محلات» / «شقق سكنية»), col 1 = الدور («الدور الأرضي» …) —
+//     read positionally.
+//   * «رقم الوحدة» → code, «م/غ» → flag, «الاسم» → owner,
+//     «مساحة الوحدة (م²)» → area, «سعر المتر (ج)» → meterValue,
+//     «قيمة العين الكلية (ج)» → value, «المساحة المدفوعة (م²)» → paidArea,
+//     «المساحة المتبقية (م²)» → remainingArea,
+//     «القيمة المتبقية (ج)» → remainingValue,
+//     «القيمة المتبقية مقدرة بالسهم» → shares, rounded to 6 decimals
+//     (the file carries up to 17 decimals) then scaled ×1000.
+//   * The unit code is COMPOSITE: «type - floor - number»
+//     (e.g. «محلات - الدور الأرضي - 1»); duplicates are checked on the
+//     composite code. Old files with named النوع/الدور headers keep the
+//     plain number as the code.
+//   * Zero-share units (fully settled) are SKIPPED and listed, never
+//     blocking. Negative / non-numeric shares and empty codes are
+//     BLOCKING errors.
+//   * NOTE (known, next step): milli-share rounding of the 6-decimal
+//     values gives a total of 170.496 on the real file, while the
+//     6-decimal values themselves sum to 170.491999 — the ×1000 engine
+//     can never verify an exact draw on this data (holder shares are
+//     multiples of 0.001, unit shares are not). The fix is value-derived
+//     exact integer weights; it is NOT part of this import change.
 import 'dart:typed_data';
 
 import 'package:excel/excel.dart';
@@ -114,13 +139,14 @@ List<List<String>> parseCsv(String text) {
   return rows;
 }
 
-/// Reads the first sheet of an XLSX file into rows of strings.
+/// Reads a sheet of an XLSX file into rows of strings.
 /// All rows are kept (including empty ones) so reported row numbers stay
-/// true to the file.
-List<List<String>> parseXlsx(Uint8List bytes) {
+/// true to the file. Reads the first sheet unless [sheetName] is given.
+List<List<String>> parseXlsx(Uint8List bytes, {String? sheetName}) {
   final excel = Excel.decodeBytes(bytes);
-  final sheetName = excel.tables.keys.first;
-  final sheet = excel.tables[sheetName]!;
+  final name = sheetName ?? excel.tables.keys.first;
+  final sheet = excel.tables[name];
+  if (sheet == null) return [];
   return sheet.rows
       .map((r) => r.map((c) => (c?.value ?? '').toString().trim()).toList())
       .toList();
@@ -147,15 +173,6 @@ int _findHeaderRow(List<List<String>> rows, String marker) {
 String _cell(List<String> row, int idx) =>
     (idx >= 0 && idx < row.length) ? row[idx] : '';
 
-int _parseInt(String s, int rowNo, List<ImportRowError> errors, String field) {
-  final v = int.tryParse(s.replaceAll(',', '').trim());
-  if (v == null) {
-    errors.add(ImportRowError(rowNo, 'قيمة غير صحيحة في حقل $field: "$s".'));
-    return 0;
-  }
-  return v;
-}
-
 double _parseDouble(String s) =>
     double.tryParse(s.replaceAll(',', '').trim()) ?? 0;
 
@@ -170,8 +187,53 @@ double? _parseDoubleOrNull(String s) {
 bool _isEmptyRow(List<String> row) =>
     row.every((c) => c.trim().isEmpty);
 
-/// Validates + converts unit rows. The header row is auto-detected
-/// (first of the first 5 rows containing «رقم الوحدة»).
+/// All header spellings parseUnitsRows recognises — a first/second-column
+/// header matching none of these is treated as "no header", so that
+/// column is read positionally (type col 0 / floor col 1), as on the web.
+const _unitHeaderAliases = {
+  'رقم الوحدة', 'number', 'unit', 'رقم',
+  'النوع', 'type', 'الدور', 'floor',
+  'مساحة الوحدة (م²)', 'مساحة الوحدة', 'المساحة', 'area',
+  'الواجهة', 'facade', 'الموقع', 'location',
+  'قيمة العين الكلية (ج)', 'قيمة العين الكلية', 'القيمة', 'القيمة المالية',
+  'القيمة الكلية', 'value', 'price',
+  'سعر المتر (ج)', 'سعر المتر', 'price_per_m2', 'pricePerM2',
+  'meter_value', 'meterValue',
+  'القيمة المتبقية مقدرة بالسهم', 'القيمة المتبقية بالسهم',
+  'مقدرة بالسهم', 'الأسهم', 'shares', 'عدد الأسهم',
+  'م/غ', 'flag', 'الاسم', 'owner',
+  'المساحة المدفوعة (م²)', 'المساحة المدفوعة', 'paid_area', 'paidArea',
+  'المساحة المتبقية (م²)', 'المساحة المتبقية', 'remaining_area',
+  'remainingArea',
+  'القيمة المتبقية (ج)', 'القيمة المتبقية', 'remaining_value',
+  'remainingValue',
+  'الوصف', 'description', 'ملاحظات', 'notes',
+};
+
+bool _mapsToUnitField(String h) => _unitHeaderAliases.contains(h.trim());
+
+/// Validates + converts unit rows — matched to the REAL units file
+/// (upload-363bd16e.xlsx: 12 columns, header row first, first two
+/// columns headerless):
+///   col 0 (no header): النوع — «محلات» / «شقق سكنية»
+///   col 1 (no header): الدور — «الدور الأرضي» …
+///   «رقم الوحدة» → code, «م/غ» → flag, «الاسم» → owner,
+///   «مساحة الوحدة (م²)» → area, «سعر المتر (ج)» → meterValue,
+///   «قيمة العين الكلية (ج)» → value, «المساحة المدفوعة (م²)» → paidArea,
+///   «المساحة المتبقية (م²)» → remainingArea,
+///   «القيمة المتبقية (ج)» → remainingValue,
+///   «القيمة المتبقية مقدرة بالسهم» → shares (rounded to 6 decimals,
+///   then scaled ×1000 via [scaleShares]).
+/// Old aliases (النوع، الدور، المساحة، الأسهم، القيمة، الواجهة، الوصف،
+/// ملاحظات …) are still accepted.
+/// The unit code is COMPOSITE (as on the web side): the plain number
+/// repeats across types and floors, so the unique code is
+/// «type - floor - number» (e.g. «محلات - الدور الأرضي - 1») whenever
+/// type and floor are both known; otherwise the plain number. Duplicates
+/// are checked on the code actually stored.
+/// Zero-share units (fully settled — remaining shares round to 0) are
+/// SKIPPED and listed, never blocking. Negative / non-numeric / missing
+/// shares and empty codes stay blocking errors.
 ImportReport parseUnitsRows(List<List<String>> rows) {
   final errors = <ImportRowError>[];
   final warnings = <String>[];
@@ -181,7 +243,8 @@ ImportReport parseUnitsRows(List<List<String>> rows) {
     return const ImportReport(
         errors: [ImportRowError(0, 'الملف فارغ.')]);
   }
-  final headerIdx = _findHeaderRow(rows, 'رقم الوحدة');
+  var headerIdx = _findHeaderRow(rows, 'رقم الوحدة');
+  if (headerIdx < 0) headerIdx = _findHeaderRow(rows, 'number');
   if (headerIdx < 0) {
     errors.add(const ImportRowError(1,
         'لم يتم العثور على صف العناوين (يجب أن يحتوي على "رقم الوحدة"). تأكد أن أحد الصفوف الخمسة الأولى هو صف العناوين.'));
@@ -189,14 +252,67 @@ ImportReport parseUnitsRows(List<List<String>> rows) {
   }
   final header = rows[headerIdx];
   final cNum = _findCol(header, ['رقم الوحدة', 'number', 'unit', 'رقم']);
-  final cType = _findCol(header, ['النوع', 'type']);
-  final cFloor = _findCol(header, ['الدور', 'floor']);
-  final cArea = _findCol(header, ['المساحة', 'area']);
+  var cType = _findCol(header, ['النوع', 'type']);
+  var cFloor = _findCol(header, ['الدور', 'floor']);
+  // Positional type/floor (as on the web side): the real units file has
+  // no headers on the first two columns (type in col 0, floor in col 1).
+  // Each column falls back independently when its header does not map
+  // to any unit field; a mapped header always wins.
+  final posType =
+      cType < 0 && header.isNotEmpty && !_mapsToUnitField(header[0]);
+  final posFloor =
+      cFloor < 0 && header.length > 1 && !_mapsToUnitField(header[1]);
+  if (posType) cType = 0;
+  if (posFloor) cFloor = 1;
+  final cArea = _findCol(header,
+      ['مساحة الوحدة (م²)', 'مساحة الوحدة', 'المساحة', 'area']);
   final cFacade = _findCol(header, ['الواجهة', 'facade']);
   final cLocation = _findCol(header, ['الموقع', 'location']);
-  final cValue = _findCol(header, ['القيمة', 'value']);
-  final cPpm = _findCol(header, ['سعر المتر', 'price_per_m2', 'pricePerM2']);
-  final cShares = _findCol(header, ['الأسهم', 'shares', 'عدد الأسهم']);
+  final cValue = _findCol(header, [
+    'قيمة العين الكلية (ج)',
+    'قيمة العين الكلية',
+    'القيمة',
+    'القيمة المالية',
+    'القيمة الكلية',
+    'value',
+    'price'
+  ]);
+  final cMeter = _findCol(header, [
+    'سعر المتر (ج)',
+    'سعر المتر',
+    'price_per_m2',
+    'pricePerM2',
+    'meter_value',
+    'meterValue'
+  ]);
+  final cShares = _findCol(header, [
+    'القيمة المتبقية مقدرة بالسهم',
+    'القيمة المتبقية بالسهم',
+    'مقدرة بالسهم',
+    'الأسهم',
+    'shares',
+    'عدد الأسهم'
+  ]);
+  final cFlag = _findCol(header, ['م/غ', 'flag']);
+  final cOwner = _findCol(header, ['الاسم', 'owner']);
+  final cPaidArea = _findCol(header, [
+    'المساحة المدفوعة (م²)',
+    'المساحة المدفوعة',
+    'paid_area',
+    'paidArea'
+  ]);
+  final cRemainingArea = _findCol(header, [
+    'المساحة المتبقية (م²)',
+    'المساحة المتبقية',
+    'remaining_area',
+    'remainingArea'
+  ]);
+  final cRemainingValue = _findCol(header, [
+    'القيمة المتبقية (ج)',
+    'القيمة المتبقية',
+    'remaining_value',
+    'remainingValue'
+  ]);
   final cDesc = _findCol(header, ['الوصف', 'description']);
   final cNotes = _findCol(header, ['ملاحظات', 'notes']);
   if (cNum < 0 || cShares < 0) {
@@ -212,42 +328,78 @@ ImportReport parseUnitsRows(List<List<String>> rows) {
       skipped.add(SkippedRow(rowNo, 'صف فارغ.'));
       continue;
     }
-    final number = _cell(row, cNum);
-    if (number.isEmpty) {
+    final numberRaw = _cell(row, cNum);
+    if (numberRaw.isEmpty) {
       errors.add(ImportRowError(rowNo, 'رقم الوحدة فارغ.'));
       continue;
     }
-    if (!seen.add(number)) {
-      errors.add(ImportRowError(rowNo, 'رقم وحدة مكرر: $number.'));
+    final typeRaw = _cell(row, cType);
+    final floorRaw = _cell(row, cFloor);
+    // Composite code (as on the web side): the plain number repeats
+    // across types and floors, so the unique code is
+    // «type - floor - number» whenever type and floor are both known;
+    // otherwise the plain number.
+    final code = (typeRaw.isNotEmpty &&
+            floorRaw.isNotEmpty &&
+            numberRaw.isNotEmpty)
+        ? '$typeRaw - $floorRaw - $numberRaw'
+        : numberRaw;
+    if (!seen.add(code)) {
+      errors.add(ImportRowError(rowNo, 'رقم وحدة مكرر: $code.'));
       continue;
     }
     final sharesRaw = _cell(row, cShares);
     final sharesD = _parseDoubleOrNull(sharesRaw);
     if (sharesD == null) {
-      errors.add(ImportRowError(rowNo,
-          'الوحدة $number: عدد الأسهم غير صحيح: "$sharesRaw".'));
-      continue;
-    }
-    if (sharesD <= 0) {
       errors.add(ImportRowError(
-          rowNo, 'الوحدة $number: عدد الأسهم يجب أن يكون أكبر من صفر.'));
+          rowNo,
+          sharesRaw.isEmpty
+              ? 'الوحدة $code: الأسهم مفقودة.'
+              : 'الوحدة $code: عدد الأسهم غير صحيح: "$sharesRaw".'));
       continue;
     }
-    final typeRaw = _cell(row, cType);
+    if (sharesD < 0) {
+      errors.add(ImportRowError(
+          rowNo, 'الوحدة $code: عدد الأسهم لا يمكن أن يكون سالباً.'));
+      continue;
+    }
+    // Round to 6 decimals first (as on the web side); a value that
+    // rounds to zero is a fully settled unit — skipped and listed,
+    // never a blocking error.
+    final shares6 = _round6(sharesD);
+    if (shares6 == 0) {
+      skipped.add(SkippedRow(rowNo,
+          'الوحدة «$code»: أسهم صفرية (مسددة بالكامل) — لم تُستورد.'));
+      continue;
+    }
     final type = (typeRaw.contains('محل') ||
             typeRaw.toLowerCase().contains('shop'))
         ? 'shop'
         : 'apartment';
+    // The real file's floor is a text label («الدور الأرضي»); keep it in
+    // floorLabel. The int floor is only filled when the label parses as
+    // a number (old format); otherwise it stays 0 — the web side never
+    // validates the floor, it stores the label.
+    final floor = int.tryParse(floorRaw.replaceAll(',', '').trim()) ?? 0;
+    final double meterValue =
+        cMeter >= 0 ? _parseDouble(_cell(row, cMeter)) : 0;
     units.add(RealEstateUnit(
-      number: number,
+      number: code,
       type: type,
-      floor: _parseInt(_cell(row, cFloor), rowNo, errors, 'الدور'),
+      floor: floor,
+      floorLabel: floorRaw,
       area: _parseDouble(_cell(row, cArea)),
       facade: _cell(row, cFacade),
       location: _cell(row, cLocation),
       value: _parseDouble(_cell(row, cValue)),
-      pricePerM2: cPpm >= 0 ? _parseDouble(_cell(row, cPpm)) : null,
-      shares: scaleShares(sharesD),
+      pricePerM2: cMeter >= 0 ? meterValue : null,
+      meterValue: meterValue,
+      paidArea: _parseDouble(_cell(row, cPaidArea)),
+      remainingArea: _parseDouble(_cell(row, cRemainingArea)),
+      remainingValue: _parseDouble(_cell(row, cRemainingValue)),
+      owner: _cell(row, cOwner),
+      flag: _cell(row, cFlag),
+      shares: scaleShares(shares6),
       description: _cell(row, cDesc),
       notes: _cell(row, cNotes),
     ));
@@ -260,6 +412,11 @@ ImportReport parseUnitsRows(List<List<String>> rows) {
       skipped: skipped,
       totalUnitShares: total);
 }
+
+/// Rounds a share value to 6 decimals — the real units file carries
+/// «القيمة المتبقية مقدرة بالسهم» with up to 17 decimals (float
+/// quotients); the stored value keeps 6.
+double _round6(double v) => double.parse(v.toStringAsFixed(6));
 
 /// Validates + converts contributor rows — matched to the real table
 /// «كشف المساهمين» (title row, then the 9-column header row).
@@ -278,7 +435,8 @@ ImportReport parseContributorsRows(List<List<String>> rows) {
     return const ImportReport(
         errors: [ImportRowError(0, 'الملف فارغ.')]);
   }
-  final headerIdx = _findHeaderRow(rows, 'الاسم');
+  var headerIdx = _findHeaderRow(rows, 'الاسم');
+  if (headerIdx < 0) headerIdx = _findHeaderRow(rows, 'name');
   if (headerIdx < 0) {
     errors.add(const ImportRowError(1,
         'لم يتم العثور على صف العناوين (يجب أن يحتوي على "الاسم"). تأكد أن أحد الصفوف الخمسة الأولى هو صف العناوين.'));
@@ -392,6 +550,11 @@ ImportReport parseContributorsRows(List<List<String>> rows) {
 }
 
 // ---- templates ----
+/// Units template — the same 12-column format as the real units file:
+/// two headerless positional columns (النوع، الدور), then رقم الوحدة،
+/// م/غ، الاسم، مساحة الوحدة (م²)، سعر المتر (ج)، قيمة العين الكلية (ج)،
+/// المساحة المدفوعة (م²)، المساحة المتبقية (م²)، القيمة المتبقية (ج)،
+/// القيمة المتبقية مقدرة بالسهم.
 Uint8List buildUnitsTemplate() {
   final excel = Excel.createExcel();
   excel.delete('Sheet1');
@@ -399,17 +562,28 @@ Uint8List buildUnitsTemplate() {
   sheet.appendRow(
       [TextCellValue('كشف الوحدات العقارية — القرعة العادلة')]);
   sheet.appendRow([
-    TextCellValue('رقم الوحدة'), TextCellValue('النوع'), TextCellValue('الدور'),
-    TextCellValue('المساحة'), TextCellValue('الواجهة'), TextCellValue('الموقع'),
-    TextCellValue('القيمة'), TextCellValue('سعر المتر'), TextCellValue('الأسهم'),
-    TextCellValue('الوصف'), TextCellValue('ملاحظات'),
+    TextCellValue(''), TextCellValue(''), TextCellValue('رقم الوحدة'),
+    TextCellValue('م/غ'), TextCellValue('الاسم'),
+    TextCellValue('مساحة الوحدة (م²)'), TextCellValue('سعر المتر (ج)'),
+    TextCellValue('قيمة العين الكلية (ج)'),
+    TextCellValue('المساحة المدفوعة (م²)'),
+    TextCellValue('المساحة المتبقية (م²)'),
+    TextCellValue('القيمة المتبقية (ج)'),
+    TextCellValue('القيمة المتبقية مقدرة بالسهم'),
   ]);
   sheet.appendRow([
-    TextCellValue('M-01'), TextCellValue('محل تجاري'), IntCellValue(0),
-    DoubleCellValue(120), TextCellValue('واجهة رئيسية'),
-    TextCellValue('الدور الأرضي'), DoubleCellValue(2400000),
-    DoubleCellValue(20000), DoubleCellValue(100),
-    TextCellValue('محل بالمدخل'), TextCellValue(''),
+    TextCellValue('محلات'), TextCellValue('الدور الأرضي'),
+    TextCellValue('1'), TextCellValue(''), TextCellValue(''),
+    DoubleCellValue(97), DoubleCellValue(275600),
+    DoubleCellValue(26733200), DoubleCellValue(0), DoubleCellValue(97),
+    DoubleCellValue(26733200), DoubleCellValue(4.680502),
+  ]);
+  sheet.appendRow([
+    TextCellValue('شقق سكنية'), TextCellValue('الدور الأول علوي'),
+    TextCellValue('1'), TextCellValue(''), TextCellValue(''),
+    DoubleCellValue(120), DoubleCellValue(36000), DoubleCellValue(4320000),
+    DoubleCellValue(0), DoubleCellValue(120), DoubleCellValue(4320000),
+    DoubleCellValue(0.756),
   ]);
   return Uint8List.fromList(excel.encode()!);
 }
@@ -459,17 +633,28 @@ Uint8List buildFullExport({
   final uSheet = excel['الوحدات'];
   uSheet.appendRow([
     TextCellValue('رقم الوحدة'), TextCellValue('النوع'), TextCellValue('الدور'),
-    TextCellValue('المساحة'), TextCellValue('الواجهة'), TextCellValue('الموقع'),
-    TextCellValue('القيمة'), TextCellValue('سعر المتر'), TextCellValue('الأسهم'),
+    TextCellValue('م/غ'), TextCellValue('الاسم'), TextCellValue('المساحة'),
+    TextCellValue('الواجهة'), TextCellValue('الموقع'),
+    TextCellValue('القيمة'), TextCellValue('سعر المتر'),
+    TextCellValue('المساحة المدفوعة (م²)'),
+    TextCellValue('المساحة المتبقية (م²)'),
+    TextCellValue('القيمة المتبقية (ج)'), TextCellValue('الأسهم'),
     TextCellValue('الحالة'),
   ]);
   for (final u in units) {
     uSheet.appendRow([
       TextCellValue(u.number), TextCellValue(u.typeLabel),
-      IntCellValue(u.floor), DoubleCellValue(u.area),
+      u.floorLabel.isNotEmpty
+          ? TextCellValue(u.floorLabel)
+          : IntCellValue(u.floor),
+      TextCellValue(u.flag), TextCellValue(u.owner),
+      DoubleCellValue(u.area),
       TextCellValue(u.facade), TextCellValue(u.location),
       DoubleCellValue(u.value),
-      DoubleCellValue(u.pricePerM2 ?? 0), DoubleCellValue(unscaleShares(u.shares)),
+      DoubleCellValue(u.meterValue != 0 ? u.meterValue : (u.pricePerM2 ?? 0)),
+      DoubleCellValue(u.paidArea), DoubleCellValue(u.remainingArea),
+      DoubleCellValue(u.remainingValue),
+      DoubleCellValue(unscaleShares(u.shares)),
       TextCellValue(u.isExcluded ? 'مستثناة' : 'متاحة'),
     ]);
   }
@@ -555,12 +740,15 @@ Uint8List buildFullExport({
 }
 
 String buildUnitsCsv(List<RealEstateUnit> units) {
-  final buf = StringBuffer('رقم الوحدة,النوع,الدور,المساحة,الواجهة,الموقع,القيمة,سعر المتر,الأسهم,الوصف,ملاحظات\n');
+  final buf = StringBuffer(
+      'رقم الوحدة,النوع,الدور,م/غ,الاسم,المساحة,الواجهة,الموقع,القيمة,سعر المتر,المساحة المدفوعة (م²),المساحة المتبقية (م²),القيمة المتبقية (ج),الأسهم,الوصف,ملاحظات\n');
   String esc(String s) =>
       s.contains(',') || s.contains('"') ? '"${s.replaceAll('"', '""')}"' : s;
   for (final u in units) {
+    final floor = u.floorLabel.isNotEmpty ? u.floorLabel : u.floor.toString();
+    final meter = u.meterValue != 0 ? u.meterValue : (u.pricePerM2 ?? '');
     buf.writeln(
-        '${esc(u.number)},${esc(u.typeLabel)},${u.floor},${u.area},${esc(u.facade)},${esc(u.location)},${u.value},${u.pricePerM2 ?? ''},${fmtShares(u.shares)},${esc(u.description)},${esc(u.notes)}');
+        '${esc(u.number)},${esc(u.typeLabel)},${esc(floor)},${esc(u.flag)},${esc(u.owner)},${u.area},${esc(u.facade)},${esc(u.location)},${u.value},$meter,${u.paidArea},${u.remainingArea},${u.remainingValue},${fmtShares(u.shares)},${esc(u.description)},${esc(u.notes)}');
   }
   return buf.toString();
 }

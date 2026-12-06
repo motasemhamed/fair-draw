@@ -49,16 +49,27 @@ String _uid() =>
 /// A real-estate unit (shop or apartment) with an approved share value.
 class RealEstateUnit {
   String id;
-  String number; // رقم الوحدة (unique)
+  String number; // رقم الوحدة (unique). In the real units file this is the
+  // COMPOSITE code «type - floor - number» (e.g. «محلات - الدور الأرضي - 1»)
+  // because plain numbers repeat across floors.
   String type; // 'shop' | 'apartment'
   int floor;
-  double area; // m²
+  String floorLabel; // الدور كما ورد في الملف («الدور الأرضي» …) — the
+  // real file's floor is text, not a number; kept for display.
+  double area; // m² — «مساحة الوحدة (م²)»
   String facade; // الواجهة والموقع
   String location;
   String description;
   String status; // 'available' | 'excluded'
-  double value; // القيمة المالية المعتمدة (EGP)
+  double value; // «قيمة العين الكلية (ج)» (EGP)
   double? pricePerM2;
+  double meterValue; // «سعر المتر (ج)» (EGP/m²) — same value as
+  // pricePerM2; kept as a plain double (default 0) for the new import.
+  double paidArea; // «المساحة المدفوعة (م²)»
+  double remainingArea; // «المساحة المتبقية (م²)»
+  double remainingValue; // «القيمة المتبقية (ج)» (EGP)
+  String owner; // «الاسم» — display only
+  String flag; // «م/غ» — display only
   int shares; // عدد الأسهم المعادل لقيمة الوحدة — scaled (milli-shares, ×1000)
   String factors; // عوامل التقييم الإضافية
   String notes;
@@ -70,6 +81,7 @@ class RealEstateUnit {
     required this.number,
     required this.type,
     this.floor = 0,
+    this.floorLabel = '',
     this.area = 0,
     this.facade = '',
     this.location = '',
@@ -77,6 +89,12 @@ class RealEstateUnit {
     this.status = 'available',
     this.value = 0,
     this.pricePerM2,
+    this.meterValue = 0,
+    this.paidArea = 0,
+    this.remainingArea = 0,
+    this.remainingValue = 0,
+    this.owner = '',
+    this.flag = '',
     required this.shares,
     this.factors = '',
     this.notes = '',
@@ -94,6 +112,7 @@ class RealEstateUnit {
         'number': number,
         'type': type,
         'floor': floor,
+        'floorLabel': floorLabel,
         'area': area,
         'facade': facade,
         'location': location,
@@ -101,6 +120,12 @@ class RealEstateUnit {
         'status': status,
         'value': value,
         'pricePerM2': pricePerM2,
+        'meterValue': meterValue,
+        'paidArea': paidArea,
+        'remainingArea': remainingArea,
+        'remainingValue': remainingValue,
+        'owner': owner,
+        'flag': flag,
         'shares': shares,
         'factors': factors,
         'notes': notes,
@@ -113,6 +138,7 @@ class RealEstateUnit {
         number: (j['number'] ?? '').toString(),
         type: (j['type'] ?? 'apartment').toString(),
         floor: (j['floor'] as num? ?? 0).toInt(),
+        floorLabel: (j['floorLabel'] ?? '').toString(),
         area: (j['area'] as num? ?? 0).toDouble(),
         facade: (j['facade'] ?? '').toString(),
         location: (j['location'] ?? '').toString(),
@@ -120,6 +146,17 @@ class RealEstateUnit {
         status: (j['status'] ?? 'available').toString(),
         value: (j['value'] as num? ?? 0).toDouble(),
         pricePerM2: (j['pricePerM2'] as num?)?.toDouble(),
+        // Older stored units only have pricePerM2; use it as the meter
+        // value when meterValue is absent.
+        meterValue: (j['meterValue'] as num? ??
+                j['pricePerM2'] as num? ??
+                0)
+            .toDouble(),
+        paidArea: (j['paidArea'] as num? ?? 0).toDouble(),
+        remainingArea: (j['remainingArea'] as num? ?? 0).toDouble(),
+        remainingValue: (j['remainingValue'] as num? ?? 0).toDouble(),
+        owner: (j['owner'] ?? '').toString(),
+        flag: (j['flag'] ?? '').toString(),
         shares: (j['shares'] as num? ?? 0).toInt(),
         factors: (j['factors'] ?? '').toString(),
         notes: (j['notes'] ?? '').toString(),
