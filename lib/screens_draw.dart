@@ -2,6 +2,9 @@
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+// Framework split (Flutter 3.50): package:flutter/material.dart is deprecated
+// in favour of package:material_ui — migration deferred; the import still works.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -538,8 +541,8 @@ class DrawDetailScreen extends StatelessWidget {
                     Text('بدأت: ${fmtDateTime(draw.startedAt)}'),
                     Text('انتهت: ${fmtDateTime(draw.finishedAt)}'),
                     Text('المحاولات: ${fmtInt(draw.attempts)}'),
-                    Text('البصمة الرقمية (SHA-256):',
-                        style: const TextStyle(fontWeight: FontWeight.bold)),
+                    const Text('البصمة الرقمية (SHA-256):',
+                        style: TextStyle(fontWeight: FontWeight.bold)),
                     SelectableText(draw.fingerprint,
                         style: const TextStyle(
                             fontFamily: 'monospace', fontSize: 12)),

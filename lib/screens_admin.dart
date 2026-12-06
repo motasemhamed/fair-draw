@@ -1,4 +1,7 @@
 // Reports (spec §11), append-only audit log (§13), Settings (§6 rules).
+// Framework split (Flutter 3.50): package:flutter/material.dart is deprecated
+// in favour of package:material_ui — migration deferred; the import still works.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import 'excel_io.dart';
@@ -400,7 +403,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         'سيتم استبدال الوحدات والمساهمين الحاليين بالبيانات التجريبية. هل أنت متأكد؟');
                     if (ok) {
                       await widget.state.loadDemoData();
-                      if (mounted) showMsg(context, 'تم تحميل البيانات التجريبية.');
+                      if (context.mounted) showMsg(context, 'تم تحميل البيانات التجريبية.');
                     }
                   },
                 ),
@@ -417,7 +420,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         okLabel: 'مسح الكل');
                     if (ok) {
                       await widget.state.clearAll();
-                      if (mounted) showMsg(context, 'تم مسح جميع البيانات.');
+                      if (context.mounted) showMsg(context, 'تم مسح جميع البيانات.');
                     }
                   },
                 ),

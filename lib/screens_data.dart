@@ -1,4 +1,7 @@
 // Units + Contributors management screens (spec §3, §4).
+// Framework split (Flutter 3.50): package:flutter/material.dart is deprecated
+// in favour of package:material_ui — migration deferred; the import still works.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import 'models.dart';
@@ -115,7 +118,7 @@ class _UnitsScreenState extends State<UnitsScreen> {
       child: ChoiceChip(
         label: Text(label),
         selected: selected,
-        selectedColor: kOrange.withOpacity(0.25),
+        selectedColor: kOrange.withValues(alpha: 0.25),
         onSelected: (_) => setState(() => _typeFilter = value),
       ),
     );
@@ -153,7 +156,7 @@ class _UnitsScreenState extends State<UnitsScreen> {
                     decoration: const InputDecoration(labelText: 'رقم الوحدة *')),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
-                  value: type,
+                  initialValue: type,
                   decoration: const InputDecoration(labelText: 'النوع'),
                   items: const [
                     DropdownMenuItem(value: 'shop', child: Text('محل تجاري')),

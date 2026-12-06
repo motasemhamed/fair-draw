@@ -1,5 +1,8 @@
 // Shared UI helpers — Jiro design: Deep Navy #16294D, Vibrant Orange #FF7A1A,
 // Cairo font, RTL Arabic, white backgrounds.
+// Framework split (Flutter 3.50): package:flutter/material.dart is deprecated
+// in favour of package:material_ui — migration deferred; the import still works.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 const Color kNavy = Color(0xFF16294D);
@@ -81,7 +84,7 @@ class StatCard extends StatelessWidget {
         child: Row(
           children: [
             CircleAvatar(
-              backgroundColor: color.withOpacity(0.12),
+              backgroundColor: color.withValues(alpha: 0.12),
               child: Icon(icon, color: color),
             ),
             const SizedBox(width: 12),
@@ -162,9 +165,9 @@ class StatusChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.12),
+        color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withOpacity(0.4)),
+        border: Border.all(color: color.withValues(alpha: 0.4)),
       ),
       child: Text(label,
           style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 12)),

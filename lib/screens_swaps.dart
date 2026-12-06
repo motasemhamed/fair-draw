@@ -1,6 +1,9 @@
 // Swap system (spec §9): equal-share swaps, compensation from official
 // values, two-party approval, compensation ledger. The approved draw is
 // never modified; a swap is an independent transaction linked to it.
+// Framework split (Flutter 3.50): package:flutter/material.dart is deprecated
+// in favour of package:material_ui — migration deferred; the import still works.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import 'models.dart';
@@ -201,7 +204,9 @@ class _SwapsScreenState extends State<SwapsScreen> {
           void recompute() {
             preview = null;
             if (fromId == null || toId == null || fromUnitId == null ||
-                toUnitId == null) return;
+                toUnitId == null) {
+              return;
+            }
             final shD = tryParseShares(sharesCtrl.text);
             final sh = shD == null ? 0 : scaleShares(shD);
             if (sh <= 0) return;
@@ -229,7 +234,7 @@ class _SwapsScreenState extends State<SwapsScreen> {
           DropdownButtonFormField<String> contributorDrop(
               String label, String? value, void Function(String?) onChanged) {
             return DropdownButtonFormField<String>(
-              value: value,
+              initialValue: value,
               decoration: InputDecoration(labelText: label),
               items: widget.state.contributors
                   .map((c) => DropdownMenuItem(
@@ -249,7 +254,7 @@ class _SwapsScreenState extends State<SwapsScreen> {
                 ? <RealEstateUnit>[]
                 : unitsOf(contributorId).values.toList();
             return DropdownButtonFormField<String>(
-              value: value,
+              initialValue: value,
               decoration: InputDecoration(labelText: label),
               items: units
                   .map((u) => DropdownMenuItem(

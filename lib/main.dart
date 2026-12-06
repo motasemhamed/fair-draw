@@ -1,5 +1,8 @@
 // القرعة العادلة — Real Estate Lottery Management System (v1, local-first).
 // Design: Jiro — Deep Navy #16294D, Vibrant Orange #FF7A1A, Cairo font, RTL.
+// Framework split (Flutter 3.50): package:flutter/material.dart is deprecated
+// in favour of package:material_ui — migration deferred; the import still works.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
@@ -30,9 +33,9 @@ class QuraaApp extends StatelessWidget {
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar')],
       localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate, // ignore: deprecated_member_use
         GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate, // ignore: deprecated_member_use
       ],
       theme: ThemeData(
         fontFamily: 'Cairo',
@@ -292,7 +295,7 @@ class _HomeShellState extends State<HomeShell> {
                         color: _index == i ? kOrange : kNavy),
                     title: Text(_titles[i]),
                     selected: _index == i,
-                    selectedTileColor: kOrange.withOpacity(0.08),
+                    selectedTileColor: kOrange.withValues(alpha: 0.08),
                     onTap: () {
                       _go(i);
                       Navigator.pop(context);

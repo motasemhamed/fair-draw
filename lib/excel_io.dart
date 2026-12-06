@@ -516,14 +516,14 @@ ImportReport parseContributorsRows(List<List<String>> rows) {
       continue;
     }
     if (name.isEmpty) {
-      final eff = hasShares ? sharesD! : contribD!;
+      final eff = hasShares ? sharesD : contribD!;
       skipped.add(SkippedRow(rowNo,
           'صف بلا اسم رغم وجود أسهم (${fmtShares(scaleShares(eff))}) — لم يُستورد.'));
       continue;
     }
-    final effective = hasShares ? sharesD! : contribD!;
+    final effective = hasShares ? sharesD : contribD!;
     if (hasShares && hasContrib && sharesD != contribD) {
-      warnings.add('الصف $rowNo: «$name» — عدد الأسهم (${fmtShares(scaleShares(sharesD!))}) يختلف عن نسبة المساهمة (${fmtShares(scaleShares(contribD!))}) — اعتُمد عدد الأسهم.');
+      warnings.add('الصف $rowNo: «$name» — عدد الأسهم (${fmtShares(scaleShares(sharesD))}) يختلف عن نسبة المساهمة (${fmtShares(scaleShares(contribD))}) — اعتُمد عدد الأسهم.');
     }
     if (!seenNames.add(name.trim())) {
       warnings.add('الصف $rowNo: اسم مكرر «$name» (مسلسل: ${serial.isEmpty ? '—' : serial}) — تم استيراده كمساهم منفصل، راجع قبل الاعتماد.');
@@ -574,16 +574,16 @@ Uint8List buildUnitsTemplate() {
   sheet.appendRow([
     TextCellValue('محلات'), TextCellValue('الدور الأرضي'),
     TextCellValue('1'), TextCellValue(''), TextCellValue(''),
-    DoubleCellValue(97), DoubleCellValue(275600),
-    DoubleCellValue(26733200), DoubleCellValue(0), DoubleCellValue(97),
-    DoubleCellValue(26733200), DoubleCellValue(4.680502),
+    const DoubleCellValue(97), const DoubleCellValue(275600),
+    const DoubleCellValue(26733200), const DoubleCellValue(0), const DoubleCellValue(97),
+    const DoubleCellValue(26733200), const DoubleCellValue(4.680502),
   ]);
   sheet.appendRow([
     TextCellValue('شقق سكنية'), TextCellValue('الدور الأول علوي'),
     TextCellValue('1'), TextCellValue(''), TextCellValue(''),
-    DoubleCellValue(120), DoubleCellValue(36000), DoubleCellValue(4320000),
-    DoubleCellValue(0), DoubleCellValue(120), DoubleCellValue(4320000),
-    DoubleCellValue(0.756),
+    const DoubleCellValue(120), const DoubleCellValue(36000), const DoubleCellValue(4320000),
+    const DoubleCellValue(0), const DoubleCellValue(120), const DoubleCellValue(4320000),
+    const DoubleCellValue(0.756),
   ]);
   return Uint8List.fromList(excel.encode()!);
 }
@@ -606,14 +606,14 @@ Uint8List buildContributorsTemplate() {
   ]);
   sheet.appendRow([
     TextCellValue('1'), TextCellValue('أحمد محمود'),
-    DoubleCellValue(60), DoubleCellValue(60), DoubleCellValue(100000),
-    DoubleCellValue(6000000), TextCellValue('01000000001'),
+    const DoubleCellValue(60), const DoubleCellValue(60), const DoubleCellValue(100000),
+    const DoubleCellValue(6000000), TextCellValue('01000000001'),
     TextCellValue('شارع مثال — أسيوط'), TextCellValue(''),
   ]);
   sheet.appendRow([
     TextCellValue('2'), TextCellValue('سلمى طه'),
-    DoubleCellValue(40.5), DoubleCellValue(40.5), DoubleCellValue(100000),
-    DoubleCellValue(4050000), TextCellValue('01000000002'),
+    const DoubleCellValue(40.5), const DoubleCellValue(40.5), const DoubleCellValue(100000),
+    const DoubleCellValue(4050000), TextCellValue('01000000002'),
     TextCellValue(''), TextCellValue(''),
   ]);
   return Uint8List.fromList(excel.encode()!);
