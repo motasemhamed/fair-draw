@@ -25,6 +25,8 @@ jobs:
       - name: Patch android config
         run: |
           sed -i 's/flutter.minSdkVersion/23/' android/app/build.gradle*
+          # file_picker / flutter_plugin_android_lifecycle require compileSdk 36+
+          sed -i 's/flutter.compileSdkVersion/36/' android/app/build.gradle*
       - run: flutter pub get
       - name: Generate app icon
         run: dart run flutter_launcher_icons
