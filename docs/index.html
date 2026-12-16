@@ -5,14 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
 <meta name="color-scheme" content="light dark"/>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='10' fill='%2316294D'/%3E%3Cg stroke='%23FF7A1A' stroke-width='2.6' stroke-linecap='round' fill='none'%3E%3Cpath d='M24 8v30M14 40h20M8 13h32M8 13l-4 13M8 13l4 13M40 13l-4 13M40 13l4 13'/%3E%3C/g%3E%3Cpath d='M3 26h10a5 5 0 0 1-10 0zM35 26h10a5 5 0 0 1-10 0z' fill='%23FF7A1A'/%3E%3C/svg%3E"/>
-<link rel="manifest" href="manifest.json"/>
-<meta name="theme-color" content="#16294D"/>
-<link rel="apple-touch-icon" href="icons/icon-192.png"/>
-<meta name="mobile-web-app-capable" content="yes"/>
-<meta name="apple-mobile-web-app-capable" content="yes"/>
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
-<meta name="apple-mobile-web-app-title" content="القرعة العادلة — Fair Draw"/>
-<title>القرعة العادلة | Fair Draw — توزيع الوحدات العقارية بالأسهم</title>
+<title>Fair Draw — القرعة العادلة — توزيع الوحدات العقارية بالأسهم</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
@@ -142,7 +135,7 @@ details.panel summary{cursor:pointer;font-weight:900;font-size:1.05rem}
     </svg>
   </div>
   <div>
-    <h1>القرعة العادلة <span style="color:#FF7A1A;font-size:.55em;letter-spacing:1px;direction:ltr;display:inline-block">Fair Draw</span></h1>
+    <h1>القرعة العادلة <span dir="ltr" style="font-size:.82em;letter-spacing:.02em">— Fair Draw</span></h1>
     <div class="sub">توزيع المحلات والشقق على المساهمين بالأسهم — توزيع كامل ودقيق 100%</div>
   </div>
 </header>
@@ -469,7 +462,7 @@ var state = {
   settings: { split: true, shared: true, maxPer: 0, versions: 3, timeout: 10, seed: '' },
   running: false, stopFlag: false
 };
-var ALGO_VERSION = 'QuraaEngine 1.0 (Flow + Backtracking)';
+var ALGO_VERSION = 'QuraaEngine 1.1 (Whole-unit-first + Backtracking)';
 
 /* ================= أدوات ================= */
 function $(id){ return document.getElementById(id); }
@@ -852,9 +845,9 @@ function reconCompute(){
   rows.forEach(function(r){ r.red=r.fl+(r.add||0); });
   return {rows:rows,intU:intU,intH:intH,factor:factor};
 }
-function approveRecon(){
+async function approveRecon(){
   var c=reconCompute(); if(c.intU===c.intH){ toast('الإجماليان متطابقان'); return; }
-  if(!confirm('اعتماد التسوية: تخفيض أسهم كل المساهمين بمعامل '+c.factor.toFixed(6)+' ليتطابق الإجمالي مع أسهم الوحدات. متابعة؟')) return;
+  if(!(await askConfirm('اعتماد التسوية: تخفيض أسهم كل المساهمين بمعامل '+c.factor.toFixed(6)+' ليتطابق الإجمالي مع أسهم الوحدات. متابعة؟'))) return;
   c.rows.forEach(function(r){ r.h.origShares=fromScaled(r.orig); r.h.shares=fromScaled(r.red); });
   state.recon={factor:c.factor,time:nowStr(),totalH:fromScaled(c.intH),totalU:fromScaled(c.intU),method:'أكبر باقٍ — 3 خانات عشرية'};
   audit('اعتماد تسوية الفرق','المعامل '+c.factor.toFixed(6)+' — إجمالي المساهمين '+fmtShares(state.recon.totalH)+' ← '+fmtShares(state.recon.totalU)+' — '+state.recon.method);
@@ -887,23 +880,97 @@ function saveSettings(){
 }
 
 /* ================= محرك القرعة ================= */
-function solveFlow(units, holders, rnd){
-  /* تدفق دقيق مع تجزئة: كل الحساب على أعداد صحيحة مُقاسة (×1000) حتى تبقى الأسهم العشرية دقيقة تمامًا، وتُعرض الحصص بالقيم العشرية الأصلية */
-  var hs=shuffle(holders, rnd), us=shuffle(units, rnd);
-  var remH={}; hs.forEach(function(h){ remH[h.id]=toScaled(h.shares); });
-  var alloc={}; us.forEach(function(u){ alloc[u.id]=[]; });
-  var order=hs.map(function(h){return h.id;});
-  us.forEach(function(u){
-    var need=toScaled(u.shares);
-    for(var i=0;i<order.length && need>0;i++){
-      var hid=order[i]; if(remH[hid]<=0) continue;
-      var give=Math.min(remH[hid], need);
-      alloc[u.id].push({holderId:hid, shares:fromScaled(give)});
-      remH[hid]-=give; need-=give;
+function solveFlow(units, holders, rnd, deadline){
+  /* الوحدة الكاملة أصلًا والاشتراك والتجزئة استثناء في أضيق حد:
+     ١) مطابقة تامة بين مساهم ووحدة، ٢) إسناد الوحدة كاملة لمساهم واحد كلما أمكن،
+     ٣) عند تعذر ذلك تُجمَّع البقايا في وحدة واحدة تُستكمل بمساهمين كاملين وبجزء واحد على الأكثر.
+     تُجرَّب تركيبات مضبوطة بالبذرة ويُختار الأفضل بترتيب: مخالفة القيود، ثم الوحدات المشتركة،
+     ثم عدد الحصص، ثم المساهمون المجزأون. كل الحساب على أعداد صحيحة مُقاسة (×1000) لدقة الأسهم العشرية. */
+  var U0=units.map(function(u){return toScaled(u.shares);});
+  var H0=holders.map(function(h){return toScaled(h.shares);});
+  var work=(units.length+holders.length)*(units.length+holders.length);
+  var attempts=work<=400?300:(work<=10000?160:(work<=90000?80:32));
+  function construct(first){
+    var remU=U0.slice(), remH=H0.slice();
+    var parts=units.map(function(){return [];});
+    var hParts=holders.map(function(){return 0;});
+    var unitOrder=shuffle(units.map(function(_,i){return i;}),rnd);
+    var holderOrder=shuffle(holders.map(function(_,i){return i;}),rnd);
+    var wholeUnitPick=first?0:Math.floor(rnd()*3);
+    var wholeHolderPick=first?0:Math.floor(rnd()*3);
+    var fillUnitPick=first?0:Math.floor(rnd()*3);
+    var fillHolderPick=first?0:Math.floor(rnd()*4);
+    var exploreFill=!first&&rnd()<0.2;
+    function assign(ui,hi,give){ parts[ui].push([hi,give]); hParts[hi]++; remU[ui]-=give; remH[hi]-=give; }
+    function finish(){
+      var shared=0,totalParts=0,violation=0;
+      parts.forEach(function(p){
+        totalParts+=p.length;
+        if(p.length>1) shared++;
+        if(state.settings.maxPer>0&&p.length>state.settings.maxPer) violation+=p.length-state.settings.maxPer;
+      });
+      if(!state.settings.shared) violation+=shared;
+      var frag=hParts.filter(function(c){return c>1;}).length;
+      return {parts:parts,score:[violation,shared,totalParts,frag]};
     }
-    if(need>0) return; /* لا يحدث مع تساوي الإجماليات */
+    while(true){
+      var alive=unitOrder.filter(function(ui){return remU[ui]>0;});
+      if(!alive.length) return finish();
+      /* ١) مطابقة تامة: مساهم كامل في وحدة كاملة */
+      var byValue={};
+      holderOrder.forEach(function(hi){ if(remH[hi]>0){ (byValue[remH[hi]]=byValue[remH[hi]]||[]).push(hi); } });
+      var didExact=false;
+      for(var a=0;a<alive.length;a++){
+        var matches=byValue[remU[alive[a]]];
+        if(matches&&matches.length){ assign(alive[a],matches[Math.floor(rnd()*matches.length)],remU[alive[a]]); didExact=true; break; }
+      }
+      if(didExact) continue;
+      var maxH=0; remH.forEach(function(v){ if(v>maxH) maxH=v; });
+      var coverable=alive.filter(function(ui){return remU[ui]<maxH;});
+      if(coverable.length&&!(exploreFill&&rnd()<0.35)){
+        /* ٢) الوحدة كاملة لمساهم واحد */
+        var target=coverable[0];
+        if(wholeUnitPick===2) target=coverable[Math.floor(rnd()*coverable.length)];
+        else coverable.forEach(function(ui){ if(wholeUnitPick===0?remU[ui]>remU[target]:remU[ui]<remU[target]) target=ui; });
+        var cands=holderOrder.filter(function(hi){return remH[hi]>remU[target];});
+        var holder=cands[0];
+        if(wholeHolderPick===2) holder=cands[Math.floor(rnd()*cands.length)];
+        else cands.forEach(function(hi){ if(wholeHolderPick===0?remH[hi]<remH[holder]:remH[hi]>remH[holder]) holder=hi; });
+        assign(target,holder,remU[target]);
+        continue;
+      }
+      /* ٣) تجميع البقايا في وحدة واحدة: مساهمون كاملون وجزء أخير واحد على الأكثر */
+      var ftarget=alive[0];
+      if(fillUnitPick===2) ftarget=alive[Math.floor(rnd()*alive.length)];
+      else alive.forEach(function(ui){ if(fillUnitPick===0?remU[ui]>remU[ftarget]:remU[ui]<remU[ftarget]) ftarget=ui; });
+      while(remU[ftarget]>0){
+        var hs=holderOrder.filter(function(hi){return remH[hi]>0;});
+        if(!hs.length) return finish(); /* لا يحدث مع تساوي الإجماليات */
+        var fh=hs[0];
+        if(fillHolderPick===3) fh=hs[Math.floor(rnd()*hs.length)];
+        else if(fillHolderPick===2){
+          var fitting=hs.filter(function(hi){return remH[hi]<=remU[ftarget];});
+          if(fitting.length){ fh=fitting[0]; fitting.forEach(function(hi){ if(remH[hi]>remH[fh]) fh=hi; }); }
+          else hs.forEach(function(hi){ if(remH[hi]<remH[fh]) fh=hi; });
+        }
+        else hs.forEach(function(hi){ if(fillHolderPick===0?remH[hi]>remH[fh]:remH[hi]<remH[fh]) fh=hi; });
+        assign(ftarget,fh,Math.min(remH[fh],remU[ftarget]));
+      }
+    }
+  }
+  var best=null,bestScore=null,ties=0;
+  for(var attempt=0;attempt<attempts;attempt++){
+    var res=construct(attempt===0);
+    var cmp=0;
+    if(bestScore){ for(var s=0;s<res.score.length;s++){ if(res.score[s]!==bestScore[s]){ cmp=res.score[s]<bestScore[s]?-1:1; break; } } }
+    if(!best||cmp<0){ best=res; bestScore=res.score; ties=1; }
+    else if(cmp===0){ ties++; if(rnd()<1/ties) best=res; }
+    if(deadline&&attempt%16===15&&Date.now()>deadline) break;
+  }
+  var alloc={};
+  units.forEach(function(u,ui){
+    alloc[u.id]=best.parts[ui].map(function(p){ return {holderId:holders[p[0]].id,shares:fromScaled(p[1])}; });
   });
-  /* احترام حد المساهمين لكل وحدة: إن تجاوز الحد نعيد التوزيع بمحاولة دمج */
   return alloc;
 }
 function solveBacktrack(units, holders, rnd, deadline){
@@ -922,8 +989,9 @@ function solveBacktrack(units, holders, rnd, deadline){
     if((nodes++ & 1023)===0 && Date.now()>deadline){ timedOut=true; return false; }
     var h=hs[idx], hInt=hScaled[h.id];
     var candidates=shuffle(unitIds.filter(function(id){ return rem[id]>=hInt; }), rnd);
-    /* تفضيل الملء التام أولًا */
-    candidates.sort(function(a,b){ return (rem[a]-hInt)-(rem[b]-hInt); });
+    /* الوحدة الكاملة أصلًا: مطابقة تامة في وحدة فارغة، ثم إكمال وحدة قائمة، ثم وحدة فارغة، والاشتراك أخيرًا */
+    function candCat(id){ var empty=rem[id]===uScaled[id]; if(rem[id]===hInt) return empty?0:1; return empty?2:3; }
+    candidates.sort(function(a,b){ var d=candCat(a)-candCat(b); return d!==0?d:(rem[a]-hInt)-(rem[b]-hInt); });
     for(var i=0;i<candidates.length;i++){
       var uid=candidates[i];
       if(!state.settings.shared){ /* وحدة واحدة لمساهم واحد: يجب تساوي تام ووحدة فارغة */
@@ -956,7 +1024,7 @@ function solveWhole(units, holders, rnd, deadline){
   if(state.settings.split){
     /* مع التجزئة + حد أقصى للمساهمين في الوحدة: جرّب التدفق ثم تحقق من الحد */
     for(var attempt=0; attempt<200; attempt++){
-      var alloc=solveFlow(units, holders, rnd);
+      var alloc=solveFlow(units, holders, rnd, deadline);
       var okMax=true;
       if(state.settings.maxPer>0){ units.forEach(function(u){ if(alloc[u.id].length>state.settings.maxPer) okMax=false; }); }
       if(!state.settings.shared){ units.forEach(function(u){ if(alloc[u.id].length>1) okMax=false; }); }
@@ -1284,9 +1352,9 @@ function applySnapshot(txt){
   state.restoring=false;
 }
 function exportBackup(){ downloadBlob(snapshotText(),'قرعة-نسخة-احتياطية.json','application/json'); audit('نسخة احتياطية','تنزيل ملف JSON'); }
-$('file-backup').addEventListener('change', function(){
+$('file-backup').addEventListener('change', async function(){
   var f=this.files[0]; this.value=''; if(!f) return;
-  if(!confirm('سيتم استبدال كل البيانات الحالية بمحتوى النسخة الاحتياطية. متابعة؟')) return;
+  if(!(await askConfirm('سيتم استبدال كل البيانات الحالية بمحتوى النسخة الاحتياطية. متابعة؟'))) return;
   var r=new FileReader();
   r.onload=function(e){ try{ applySnapshot(e.target.result); audit('استعادة نسخة احتياطية',f.name); renderAll(); toast('تمت استعادة النسخة الاحتياطية'); }catch(ex){ state.restoring=false; toast('الملف ليس نسخة احتياطية صالحة'); } };
   r.readAsText(f);
@@ -1321,7 +1389,6 @@ try{ var t0=localStorage.getItem(STORE_KEY); if(t0){ applySnapshot(t0); restored
 renderAll();
 audit('فتح التطبيق', restored?'استُعيدت الجلسة المحفوظة تلقائيًا':'بدء جلسة عمل جديدة');
 if(restored) toast('تمت استعادة بياناتك المحفوظة');
-if('serviceWorker' in navigator){ window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); }); }
 </script>
 </body>
 </html>
