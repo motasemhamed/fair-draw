@@ -917,14 +917,35 @@ function saveSettings(){
 /* ================= محرك القرعة ================= */
 function solveFlow(units, holders, rnd, deadline){
   /* الوحدة الكاملة أصلًا والاشتراك والتجزئة استثناء في أضيق حد:
-     ١) مطابقة تامة بين مساهم ووحدة، ٢) إسناد الوحدة كاملة لمساهم واحد كلما أمكن،
-     ٣) عند تعذر ذلك تُجمَّع البقايا في وحدة واحدة تُستكمل بمساهمين كاملين وبجزء واحد على الأكثر.
-     تُجرَّب تركيبات مضبوطة بالبذرة ويُختار الأفضل بترتيب: مخالفة القيود، ثم الوحدات المشتركة،
-     ثم عدد الحصص، ثم المساهمون المجزأون. كل الحساب على أعداد صحيحة مُقاسة (×1000) لدقة الأسهم العشرية. */
+     ١) مطابقة تامة، ٢) وحدات كاملة لأكبر عدد ممكن، ٣) تجميع البقايا في أقل وحدات مشتركة،
+     ٤) بحث ببذرة ثابتة في تركيبات كثيرة (بناء هجين: أكبر الوحدات مجمعات بقايا + باقي الوحدات كاملة،
+        وبناء متسلسل)، ٥) مبادلات محلية بعد التوزيع تقلل الاشتراك دون تغيير قيمة أي رصيد.
+     الترتيب: مخالفة القيود، الوحدات المشتركة، المساهمون المفتتون، الحصص،
+     من في أكثر من وحدة مشتركة، الحصص الضئيلة (<0.05 سهم). حساب صحيح مُقاس ×1000. */
   var U0=units.map(function(u){return toScaled(u.shares);});
   var H0=holders.map(function(h){return toScaled(h.shares);});
   var work=(units.length+holders.length)*(units.length+holders.length);
-  var attempts=work<=400?300:(work<=10000?160:(work<=90000?80:32));
+  var attempts=work<=400?800:(work<=10000?400:(work<=90000?200:120));
+  function scoreOf(parts){
+    var shared=0,totalParts=0,violation=0,tiny=0;
+    var hParts=holders.map(function(){return 0;});
+    var hShared=holders.map(function(){return 0;});
+    parts.forEach(function(p){
+      totalParts+=p.length;
+      if(p.length>1) shared++;
+      if(state.settings.maxPer>0&&p.length>state.settings.maxPer) violation+=p.length-state.settings.maxPer;
+      p.forEach(function(e){
+        hParts[e[0]]++;
+        if(p.length>1){ hShared[e[0]]++; if(e[1]<50) tiny++; }
+      });
+    });
+    if(!state.settings.shared) violation+=shared;
+    var frag=0,multi=0;
+    hParts.forEach(function(c){ if(c>1) frag++; });
+    hShared.forEach(function(c){ if(c>1) multi++; });
+    return [violation,shared,frag,totalParts,multi,tiny];
+  }
+  function cmpScore(a,b){ for(var i=0;i<a.length;i++){ if(a[i]!==b[i]) return a[i]<b[i]?-1:1; } return 0; }
   function construct(first){
     var remU=U0.slice(), remH=H0.slice();
     var parts=units.map(function(){return [];});
@@ -937,21 +958,9 @@ function solveFlow(units, holders, rnd, deadline){
     var fillHolderPick=first?0:Math.floor(rnd()*4);
     var exploreFill=!first&&rnd()<0.2;
     function assign(ui,hi,give){ parts[ui].push([hi,give]); hParts[hi]++; remU[ui]-=give; remH[hi]-=give; }
-    function finish(){
-      var shared=0,totalParts=0,violation=0;
-      parts.forEach(function(p){
-        totalParts+=p.length;
-        if(p.length>1) shared++;
-        if(state.settings.maxPer>0&&p.length>state.settings.maxPer) violation+=p.length-state.settings.maxPer;
-      });
-      if(!state.settings.shared) violation+=shared;
-      var frag=hParts.filter(function(c){return c>1;}).length;
-      return {parts:parts,score:[violation,shared,totalParts,frag]};
-    }
     while(true){
       var alive=unitOrder.filter(function(ui){return remU[ui]>0;});
-      if(!alive.length) return finish();
-      /* ١) مطابقة تامة: مساهم كامل في وحدة كاملة */
+      if(!alive.length) break;
       var byValue={};
       holderOrder.forEach(function(hi){ if(remH[hi]>0){ (byValue[remH[hi]]=byValue[remH[hi]]||[]).push(hi); } });
       var didExact=false;
@@ -963,7 +972,6 @@ function solveFlow(units, holders, rnd, deadline){
       var maxH=0; remH.forEach(function(v){ if(v>maxH) maxH=v; });
       var coverable=alive.filter(function(ui){return remU[ui]<maxH;});
       if(coverable.length&&!(exploreFill&&rnd()<0.35)){
-        /* ٢) الوحدة كاملة لمساهم واحد */
         var target=coverable[0];
         if(wholeUnitPick===2) target=coverable[Math.floor(rnd()*coverable.length)];
         else coverable.forEach(function(ui){ if(wholeUnitPick===0?remU[ui]>remU[target]:remU[ui]<remU[target]) target=ui; });
@@ -974,13 +982,12 @@ function solveFlow(units, holders, rnd, deadline){
         assign(target,holder,remU[target]);
         continue;
       }
-      /* ٣) تجميع البقايا في وحدة واحدة: مساهمون كاملون وجزء أخير واحد على الأكثر */
       var ftarget=alive[0];
       if(fillUnitPick===2) ftarget=alive[Math.floor(rnd()*alive.length)];
       else alive.forEach(function(ui){ if(fillUnitPick===0?remU[ui]>remU[ftarget]:remU[ui]<remU[ftarget]) ftarget=ui; });
       while(remU[ftarget]>0){
         var hs=holderOrder.filter(function(hi){return remH[hi]>0;});
-        if(!hs.length) return finish(); /* لا يحدث مع تساوي الإجماليات */
+        if(!hs.length) break;
         var fh=hs[0];
         if(fillHolderPick===3) fh=hs[Math.floor(rnd()*hs.length)];
         else if(fillHolderPick===2){
@@ -992,19 +999,124 @@ function solveFlow(units, holders, rnd, deadline){
         assign(ftarget,fh,Math.min(remH[fh],remU[ftarget]));
       }
     }
+    return parts;
+  }
+  function constructHybrid(first){
+    /* أكبر الوحدات (بضجيج بذرة) مجمعات للبقايا، وباقي الوحدات كاملة لمساهم واحد:
+       مطابقة تامة أولًا ضمن الأفضل ملاءمة، ثم إغلاق أرصدة أكبر عدد بوحدات كاملة،
+       ثم ملء المجمعات بأرصدة كاملة وجزء أخير واحد على الأكثر لكل مجمع. */
+    var remH=H0.slice();
+    var parts=units.map(function(){return [];});
+    var n=units.length;
+    var frac=first?0.13:(0.04+rnd()*0.22);
+    var K=Math.max(1,Math.min(n,Math.round(n*frac)));
+    var noisy=units.map(function(_,i){return i;}).sort(function(a,b){
+      var na=first?U0[a]:U0[a]*(0.8+rnd()*0.45), nb=first?U0[b]:U0[b]*(0.8+rnd()*0.45);
+      return nb-na;
+    });
+    var pool=noisy.slice(0,K), poolSet={};
+    pool.forEach(function(ui){poolSet[ui]=1;});
+    var rest=noisy.slice(K).sort(function(a,b){return U0[b]-U0[a];});
+    if(!first&&rnd()<0.3) rest=shuffle(rest,rnd);
+    var fitMode=first?0:Math.floor(rnd()*3);
+    rest.forEach(function(ui){
+      var cands=[];
+      for(var hi=0;hi<holders.length;hi++) if(remH[hi]>=U0[ui]) cands.push(hi);
+      if(!cands.length){ pool.push(ui); return; }
+      cands.sort(function(a,b){return remH[a]-remH[b];});
+      var goodC=cands.filter(function(hi){var r=remH[hi]-U0[ui];return r===0||r>=50;});
+      if(goodC.length&&rnd()<0.9) cands=goodC;
+      var holder;
+      if(fitMode===0) holder=cands[0];
+      else if(fitMode===1) holder=cands[cands.length-1];
+      else holder=cands[Math.floor(rnd()*Math.min(3,cands.length))];
+      parts[ui].push([holder,U0[ui]]); remH[holder]-=U0[ui];
+    });
+    var fillMode=first?0:Math.floor(rnd()*3);
+    pool.forEach(function(ui){
+      var need=U0[ui];
+      while(need>0){
+        var hs=[];
+        for(var hi=0;hi<holders.length;hi++) if(remH[hi]>0) hs.push(hi);
+        if(!hs.length) break;
+        var exact=hs.filter(function(hi){return remH[hi]===need;});
+        var fh;
+        if(exact.length) fh=exact[Math.floor(rnd()*exact.length)];
+        else{
+          var fitting=hs.filter(function(hi){return remH[hi]<need;});
+          if(fitting.length){
+            /* تجنب ترك بقية ضئيلة في الوحدة أو للمساهم ما أمكن */
+            var good=fitting.filter(function(hi){return need-remH[hi]>=50;});
+            var src=good.length?good:fitting;
+            if(fillMode===0){ fh=src[0]; src.forEach(function(hi){ if(remH[hi]>remH[fh]) fh=hi; }); }
+            else if(fillMode===1){ fh=src[0]; src.forEach(function(hi){ if(remH[hi]<remH[fh]) fh=hi; }); }
+            else fh=src[Math.floor(rnd()*src.length)];
+          }else{
+            var larger=hs.slice().sort(function(a,b){return remH[a]-remH[b];});
+            var goodL=larger.filter(function(hi){return remH[hi]-need>=50;});
+            fh=(goodL.length&&rnd()<0.85)?goodL[0]:larger[0];
+          }
+        }
+        var give=Math.min(remH[fh],need);
+        parts[ui].push([fh,give]); remH[fh]-=give; need-=give;
+      }
+    });
+    return parts;
+  }
+  function improve(parts){
+    /* مبادلات متساوية القيمة بين وحدتين: تحفظ مجموع كل وحدة ورصيد كل مساهم بالضبط،
+       وتُقبل فقط إن حسّنت النتيجة بترتيب الأولويات. */
+    var curScore=scoreOf(parts);
+    function swapInPlace(p,u1,h1,u2,h2,x){
+      function dec(u,h){ for(var i=0;i<p[u].length;i++) if(p[u][i][0]===h){ p[u][i][1]-=x; break; } }
+      function add(u,h){ for(var i=0;i<p[u].length;i++) if(p[u][i][0]===h){ p[u][i][1]+=x; return; } p[u].push([h,x]); }
+      dec(u1,h1); dec(u2,h2); add(u1,h2); add(u2,h1);
+      p[u1]=p[u1].filter(function(e){return e[1]>0;});
+      p[u2]=p[u2].filter(function(e){return e[1]>0;});
+    }
+    for(var pass=0;pass<40;pass++){
+      var holderUnits={};
+      parts.forEach(function(p,ui){ p.forEach(function(e){ (holderUnits[e[0]]=holderUnits[e[0]]||[]).push(ui); }); });
+      var bestMove=null,bestScore=curScore;
+      for(var u1=0;u1<parts.length;u1++){
+        if(parts[u1].length<2) continue;
+        for(var i1=0;i1<parts[u1].length;i1++){
+          var h1=parts[u1][i1][0], a1=parts[u1][i1][1];
+          var others=holderUnits[h1]||[];
+          for(var oi=0;oi<others.length;oi++){
+            var u2=others[oi]; if(u2===u1) continue;
+            for(var i2=0;i2<parts[u2].length;i2++){
+              var h2=parts[u2][i2][0]; if(h2===h1) continue;
+              var x=Math.min(a1,parts[u2][i2][1]);
+              var trial=parts.map(function(p){return p.map(function(e){return e.slice();});});
+              swapInPlace(trial,u1,h1,u2,h2,x);
+              var sc=scoreOf(trial);
+              if(cmpScore(sc,bestScore)<0){ bestScore=sc; bestMove=[u1,h1,u2,h2,x]; }
+            }
+          }
+        }
+        if(deadline&&Date.now()>deadline) break;
+      }
+      if(!bestMove) break;
+      swapInPlace(parts,bestMove[0],bestMove[1],bestMove[2],bestMove[3],bestMove[4]);
+      curScore=bestScore;
+      if(deadline&&Date.now()>deadline) break;
+    }
+    return parts;
   }
   var best=null,bestScore=null,ties=0;
   for(var attempt=0;attempt<attempts;attempt++){
-    var res=construct(attempt===0);
-    var cmp=0;
-    if(bestScore){ for(var s=0;s<res.score.length;s++){ if(res.score[s]!==bestScore[s]){ cmp=res.score[s]<bestScore[s]?-1:1; break; } } }
-    if(!best||cmp<0){ best=res; bestScore=res.score; ties=1; }
-    else if(cmp===0){ ties++; if(rnd()<1/ties) best=res; }
-    if(deadline&&attempt%16===15&&Date.now()>deadline) break;
+    var parts=(attempt===0||rnd()<0.72)?constructHybrid(attempt===0):construct(attempt===0);
+    var sc=scoreOf(parts);
+    var cmp=bestScore?cmpScore(sc,bestScore):-1;
+    if(!best||cmp<0){ best=parts; bestScore=sc; ties=1; }
+    else if(cmp===0){ ties++; if(rnd()<1/ties) best=parts; }
+    if(deadline&&attempt%8===7&&Date.now()>deadline) break;
   }
+  best=improve(best);
   var alloc={};
   units.forEach(function(u,ui){
-    alloc[u.id]=best.parts[ui].map(function(p){ return {holderId:holders[p[0]].id,shares:fromScaled(p[1])}; });
+    alloc[u.id]=best[ui].map(function(p){ return {holderId:holders[p[0]].id,shares:fromScaled(p[1])}; });
   });
   return alloc;
 }
