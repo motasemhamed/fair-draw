@@ -410,7 +410,7 @@ details.panel summary{cursor:pointer;font-weight:900;font-size:1.05rem}
 <!-- ============ REPORTS ============ -->
 <section class="page" id="page-reports">
   <h2 class="ptitle">التقارير والتصدير</h2>
-  <p class="pdesc">صدّر البيانات والنتائج إلى Excel أو CSV، أو حمّل تقريرًا عربيًا جاهزًا للطباعة وحفظه PDF من المتصفح.</p>
+  <p class="pdesc">صدّر البيانات والنتائج إلى Excel أو CSV، أو حمّل تقريرًا عربيًا رسميًا بصيغة PDF.</p>
   <div class="panel">
     <h3>تصدير البيانات</h3>
     <div class="rowflex no-print">
@@ -426,13 +426,13 @@ details.panel summary{cursor:pointer;font-weight:900;font-size:1.05rem}
       <select id="rep-version" style="width:auto"></select>
       <button class="btn btn-navy" onclick="exportResult('xlsx')">نتائج النسخة — Excel</button>
       <button class="btn btn-ghost" onclick="exportResult('csv')">نتائج النسخة — CSV</button>
-      <button class="btn btn-primary" onclick="downloadReportHTML()">تقرير رسمي عربي (HTML للطباعة / PDF)</button>
+      <button class="btn btn-primary" onclick="downloadReportPDF()">تقرير رسمي عربي PDF</button>
     </div>
     <div class="rowflex no-print">
       <button class="btn btn-ghost" onclick="exportSwaps()">تقرير المبادلات والتعويضات — Excel</button>
       <button class="btn btn-ghost" onclick="exportAudit()">تقرير سجل التدقيق — Excel</button>
     </div>
-    <p class="small">التقرير الرسمي يشمل: بيانات النسخة وبصمتها الرقمية، جدول التخصيصات الكامل مع النسب والقيم، وتخصيصات كل مساهم — بصيغة عربية RTL جاهزة للطباعة.</p>
+    <p class="small">التقرير الرسمي يشمل: بيانات النسخة وبصمتها الرقمية، جدول التخصيصات الكامل مع النسب والقيم، وتخصيصات كل مساهم — بصيغة PDF عربية RTL جاهزة للطباعة.</p>
   </div>
 </section>
 
@@ -1422,7 +1422,11 @@ function setSwapPaid(num){ var s=state.swaps.find(function(x){return x.num===num
 /* ================= التصدير والتقارير ================= */
 function downloadBlob(content, filename, type){
   /* إصلاح تنزيل أندرويد/WebView: رابط Blob غير الملحق بالصفحة يتجاهله كروم الموبايل وWebView */
-  if(window.AndroidBridge && AndroidBridge.saveFile){ try{ AndroidBridge.saveFile(filename, type, content); return; }catch(e){} }
+  if(window.AndroidBridge && content instanceof Uint8Array && AndroidBridge.saveFileBase64){
+    try{ var bin=''; for(var i=0;i<content.length;i+=32768){ bin+=String.fromCharCode.apply(null,content.subarray(i,i+32768)); }
+      AndroidBridge.saveFileBase64(filename, type, btoa(bin)); return; }catch(e){}
+  }
+  if(window.AndroidBridge && AndroidBridge.saveFile && typeof content==='string'){ try{ AndroidBridge.saveFile(filename, type, content); return; }catch(e){} }
   var blob=new Blob([content],{type:type});
   try{
     var file=new File([blob], filename, {type:type});
@@ -1452,19 +1456,133 @@ function resultRows(ver){
 function exportResult(fmtType){ var ver=state.versions.find(function(x){return x.id===$('rep-version').value;}); if(!ver){ toast('لا توجد نسخة محددة'); return; } exportRows(resultRows(ver),'نتائج-'+ver.name,fmtType); }
 function exportSwaps(){ var rows=[['رقم المعاملة','الحصة الأولى','قيمتها','الحصة الثانية','قيمتها','الأسهم','الفرق المالي','الطرف المستحق','حالة الموافقة','حالة السداد','التاريخ']]; state.swaps.forEach(function(s){ rows.push([s.num,s.aLabel,s.aValue,s.bLabel,s.bValue,s.shares,s.diff,s.beneficiary,s.status,s.payStatus,s.date]); }); exportRows(rows,'المبادلات-والتعويضات','xlsx'); }
 function exportAudit(){ var rows=[['الوقت','العملية','التفاصيل']]; state.audit.slice().reverse().forEach(function(a){ rows.push([a.time,a.action,a.details]); }); exportRows(rows,'سجل-التدقيق','xlsx'); }
-function downloadReportHTML(){
+/* ===== توليد PDF فعلي دون إنترنت: رسم التقرير بـCanvas بخط Cairo المضمّن
+   (المتصفح يشكّل العربية RTL سليمًا) ثم تضمين الصفحات صور JPEG في ملف PDF ===== */
+function pdfWrap(ctx, text, maxW){
+  var words=String(text).split(/\s+/), lines=[], cur='';
+  for(var i=0;i<words.length;i++){
+    var w=words[i];
+    while(ctx.measureText(w).width>maxW && w.length>1){
+      var cut=w.length-1;
+      while(cut>1 && ctx.measureText(w.slice(0,cut)).width>maxW) cut--;
+      if(cur){ lines.push(cur); cur=''; }
+      lines.push(w.slice(0,cut)); w=w.slice(cut);
+    }
+    var t=cur?cur+' '+w:w;
+    if(ctx.measureText(t).width<=maxW) cur=t;
+    else { if(cur) lines.push(cur); cur=w; }
+  }
+  if(cur) lines.push(cur);
+  return lines.length?lines:[''];
+}
+function buildPdfFromJpegs(pages){ /* pages: [{bytes:Uint8Array,w,h}] A4 */
+  var enc=new TextEncoder(), chunks=[], len=0, offsets=[];
+  function push(x){ var b=(typeof x==='string')?enc.encode(x):x; chunks.push(b); len+=b.length; }
+  function obj(n, body){ offsets[n]=len; push(n+' 0 obj\n'); if(typeof body==='function') body(); else push(body); push('\nendobj\n'); }
+  push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  var nPages=pages.length, pageObj=function(i){return 4+i*3;}, contObj=function(i){return 5+i*3;}, imgObj=function(i){return 6+i*3;};
+  obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
+  var kids=pages.map(function(_,i){return pageObj(i)+' 0 R';}).join(' ');
+  obj(2,'<< /Type /Pages /Kids ['+kids+'] /Count '+nPages+' >>');
+  obj(3,'<< /Title (Fair Draw Report) /Producer (Fair Draw) >>');
+  pages.forEach(function(pg,i){
+    obj(pageObj(i),'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im'+i+' '+imgObj(i)+' 0 R >> >> /Contents '+contObj(i)+' 0 R >>');
+    var content='q 595.28 0 0 841.89 0 0 cm /Im'+i+' Do Q';
+    obj(contObj(i),'<< /Length '+content.length+' >>\nstream\n'+content+'\nendstream');
+    offsets[imgObj(i)]=len;
+    push(imgObj(i)+' 0 obj\n<< /Type /XObject /Subtype /Image /Width '+pg.w+' /Height '+pg.h+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+pg.bytes.length+' >>\nstream\n');
+    push(pg.bytes); push('\nendstream\nendobj\n');
+  });
+  var total=4+nPages*3, xref=len;
+  var x='xref\n0 '+total+'\n0000000000 65535 f \n';
+  for(var n=1;n<total;n++) x+=String(offsets[n]).padStart(10,'0')+' 00000 n \n';
+  push(x+'trailer\n<< /Size '+total+' /Root 1 0 R /Info 3 0 R >>\nstartxref\n'+xref+'\n%%EOF');
+  var out=new Uint8Array(len), o=0;
+  chunks.forEach(function(c){ out.set(c,o); o+=c.length; });
+  return out;
+}
+async function downloadReportPDF(){
   var ver=state.versions.find(function(x){return x.id===$('rep-version').value;});
   if(!ver){ toast('اختر نسخة قرعة أولًا'); return; }
-  var rows=ver.allocations.map(function(a){ var u=unitById(a.unitId); return '<tr><td>'+esc(u.code)+' — '+esc(u.type)+'<br><small>'+fmtShares(u.shares)+' سهم • '+fmtMoney(u.value)+'</small></td><td>'+a.parts.map(function(p){ var pct=Math.round(p.shares/u.shares*1000)/10; return esc(holderName(p.holderId))+' — '+fmtShares(p.shares)+' سهم ('+pct+'%) — '+fmtMoney(u.value*p.shares/u.shares); }).join('<br>')+'</td></tr>'; }).join('');
-  var fontCss=''; try{ var st=document.querySelectorAll('style'); for(var i=0;i<st.length;i++){ var t=st[i].textContent||''; var k=t.indexOf('@font-face'); if(k>=0){ fontCss=t.slice(k,t.indexOf('}',k)+1); break; } } }catch(e){}
-  var html='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير '+esc(ver.name)+' — القرعة العادلة</title><style>'+fontCss+'body,table,th,td,h1,p{font-family:\'Cairo\',Tahoma,Arial,sans-serif}body{color:#16294D;padding:24px}h1{color:#16294D;border-bottom:4px solid #FF7A1A;padding-bottom:8px}table{width:100%;border-collapse:collapse}th{background:#16294D;color:#fff;padding:8px;text-align:right}td{border:1px solid #DFE5F0;padding:8px;vertical-align:top}.hash{font-family:\'Cairo\',Tahoma,Arial,sans-serif;font-size:11px;direction:ltr;text-align:left;word-break:break-all}</style></head><body>'
-  +'<h1>القرعة العادلة — التقرير الرسمي: '+esc(ver.name)+(ver.id===state.approvedId?' (النسخة المعتمدة رسميًا)':'')+'</h1>'
-  +'<p>تاريخ الإنشاء: '+esc(ver.createdAt)+' • البذرة (Seed): '+ver.seed+' • الخوارزمية: '+esc(ALGO_VERSION)+'</p>'
-  +'<p>البصمة الرقمية SHA-256:</p><p class="hash">'+esc(ver.hash)+'</p>'
-  +'<table><thead><tr><th>الوحدة</th><th>التخصيصات</th></tr></thead><tbody>'+rows+'</tbody></table>'
-  +'<p>تم التحقق من هذا التوزيع آليًا: كل وحدة مكتملة الأسهم، وكل مساهم مخصص كامل أسهمه، وإجمالي نسب كل وحدة = 100%.</p></body></html>';
-  downloadBlob(html,'تقرير-'+ver.name+'.html','text/html;charset=utf-8');
-  audit('تنزيل التقرير الرسمي', ver.name);
+  try{
+    if(document.fonts && document.fonts.load){
+      await Promise.all([document.fonts.load('400 30px Cairo'),document.fonts.load('700 30px Cairo'),document.fonts.load('800 30px Cairo')]);
+    }
+  }catch(e){}
+  var W=1240,H=1754,M=90,CW=W-2*M; /* A4 @150dpi */
+  var NAVY='#16294D',ORANGE='#FF7A1A',BORDER='#DFE5F0';
+  var pages=[], cv,ctx,y;
+  function newPage(){
+    cv=document.createElement('canvas'); cv.width=W; cv.height=H; ctx=cv.getContext('2d');
+    ctx.fillStyle='#fff'; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle=NAVY; ctx.textBaseline='alphabetic';
+    pages.push(cv); y=M;
+  }
+  function rtl(text,x,yy,font,color){ ctx.font=font; ctx.fillStyle=color||NAVY; ctx.direction='rtl'; ctx.textAlign='right'; ctx.fillText(text,x,yy); }
+  function tableHeader(){
+    ctx.fillStyle=NAVY; ctx.fillRect(M,y,CW,54);
+    rtl('الوحدة',W-M-18,y+38,'700 30px Cairo','#fff');
+    rtl('التخصيصات',W-M-CW*0.38-18,y+38,'700 30px Cairo','#fff');
+    y+=54;
+  }
+  newPage();
+  var title='القرعة العادلة — التقرير الرسمي: '+ver.name+(ver.id===state.approvedId?' (النسخة المعتمدة رسميًا)':'');
+  ctx.font='800 46px Cairo';
+  pdfWrap(ctx,title,CW).forEach(function(l){ y+=56; rtl(l,W-M,y,'800 46px Cairo'); });
+  y+=26; ctx.fillStyle=ORANGE; ctx.fillRect(M,y,CW,7); y+=58;
+  var meta='تاريخ الإنشاء: '+ver.createdAt+' • البذرة (Seed): '+ver.seed+' • الخوارزمية: '+ALGO_VERSION;
+  ctx.font='400 29px Cairo';
+  pdfWrap(ctx,meta,CW).forEach(function(l){ rtl(l,W-M,y,'400 29px Cairo'); y+=42; });
+  y+=8; rtl('البصمة الرقمية SHA-256:',W-M,y,'700 29px Cairo'); y+=40;
+  ctx.font='400 23px Cairo'; ctx.direction='ltr'; ctx.textAlign='left'; ctx.fillStyle=NAVY;
+  pdfWrap(ctx,String(ver.hash||''),CW).forEach(function(l){ ctx.fillText(l,M,y); y+=34; });
+  y+=26; tableHeader();
+  var unitW=CW*0.38, partW=CW-unitW;
+  ver.allocations.forEach(function(a){
+    var u=unitById(a.unitId); if(!u) return;
+    ctx.font='700 29px Cairo';
+    var uLines=pdfWrap(ctx,u.code+' — '+u.type,unitW-36);
+    ctx.font='400 25px Cairo';
+    var uSub=pdfWrap(ctx,fmtShares(u.shares)+' سهم • '+fmtMoney(u.value),unitW-36);
+    var pLines=[];
+    a.parts.forEach(function(p){
+      var pct=Math.round(p.shares/u.shares*1000)/10;
+      var t=holderName(p.holderId)+' — '+fmtShares(p.shares)+' سهم ('+pct+'%) — '+fmtMoney(u.value*p.shares/u.shares);
+      ctx.font='400 29px Cairo';
+      pdfWrap(ctx,t,partW-36).forEach(function(l){ pLines.push(l); });
+    });
+    var rowH=Math.max(uLines.length*40+uSub.length*36, pLines.length*40)+30;
+    if(y+rowH>H-M-70){ newPage(); tableHeader(); }
+    ctx.strokeStyle=BORDER; ctx.lineWidth=2; ctx.strokeRect(M,y,CW,rowH);
+    ctx.beginPath(); ctx.moveTo(M+partW,y); ctx.lineTo(M+partW,y+rowH); ctx.stroke();
+    var uy=y+42;
+    uLines.forEach(function(l){ rtl(l,W-M-18,uy,'700 29px Cairo'); uy+=40; });
+    uSub.forEach(function(l){ rtl(l,W-M-18,uy,'400 25px Cairo','#5B6B85'); uy+=36; });
+    var py=y+42;
+    pLines.forEach(function(l){ rtl(l,W-M-unitW-18,py,'400 29px Cairo'); py+=40; });
+    y+=rowH;
+  });
+  var note='تم التحقق من هذا التوزيع آليًا: كل وحدة مكتملة الأسهم، وكل مساهم مخصص كامل أسهمه، وإجمالي نسب كل وحدة = 100%.';
+  ctx.font='400 28px Cairo';
+  var noteLines=pdfWrap(ctx,note,CW);
+  if(y+30+noteLines.length*40>H-M-70) newPage();
+  y+=52;
+  noteLines.forEach(function(l){ rtl(l,W-M,y,'400 28px Cairo'); y+=40; });
+  pages.forEach(function(c,i){
+    var g=c.getContext('2d');
+    g.font='400 24px Cairo'; g.fillStyle='#5B6B85'; g.direction='rtl'; g.textAlign='center';
+    g.fillText('القرعة العادلة — صفحة '+(i+1)+' من '+pages.length,W/2,H-48);
+  });
+  var imgs=pages.map(function(c){
+    var b64=c.toDataURL('image/jpeg',0.92).split(',')[1];
+    var bin=atob(b64), bytes=new Uint8Array(bin.length);
+    for(var i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
+    return {bytes:bytes,w:c.width,h:c.height};
+  });
+  var pdf=buildPdfFromJpegs(imgs);
+  downloadBlob(pdf,'تقرير-'+ver.name+'.pdf','application/pdf');
+  audit('تنزيل التقرير الرسمي PDF', ver.name);
+  toast('تم إنشاء التقرير PDF ('+pages.length+' صفحة)');
 }
 
 /* ================= سجل التدقيق ================= */
