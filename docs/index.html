@@ -53,12 +53,14 @@ input,select,textarea{font-family:inherit;font-size:15px;color:var(--ink);backgr
 input:focus,select:focus,textarea:focus{outline:2px solid var(--orange);outline-offset:1px;border-color:var(--orange)}
 label{font-weight:700;font-size:.86rem;display:block;margin-bottom:.25rem}
 .field{margin-bottom:.8rem}
-.btn{border:none;border-radius:11px;padding:.5rem 1.1rem;font-weight:800;font-size:.95rem;display:inline-flex;align-items:center;gap:.45rem;justify-content:center;min-height:2.6rem}
+.btn{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:rgba(255,122,26,.35);border:none;border-radius:11px;padding:.5rem 1.1rem;font-weight:800;font-size:.95rem;display:inline-flex;align-items:center;gap:.45rem;justify-content:center;min-height:2.6rem}
 .btn-primary{background:var(--orange);color:#fff}
 .btn-primary:hover{background:var(--orange-d)}
 .btn-navy{background:var(--navy);color:#fff}
 .btn-ghost{background:var(--chip);color:var(--ink);border:1.5px solid var(--line)}
 .btn-danger{background:var(--err-bg);color:var(--err);border:1.5px solid var(--err)}
+.btn:active:not(:disabled){transform:scale(.97);filter:brightness(.92)}
+.btn:focus-visible,button:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 .btn-sm{min-height:2.2rem;padding:.3rem .8rem;font-size:.85rem;border-radius:9px}
 header.topbar{background:var(--navy);color:#fff;padding:.7rem 1rem;display:flex;align-items:center;gap:.8rem;position:sticky;top:0;z-index:50;box-shadow:0 2px 10px rgba(0,0,0,.25)}
@@ -68,7 +70,7 @@ header.topbar h1{font-size:1.25rem;margin:0;font-weight:900;line-height:1.2}
 header.topbar .sub{font-size:.78rem;opacity:.85}
 .layout{display:flex;min-height:calc(100vh - 66px)}
 nav.side{background:var(--navy2);color:#fff;width:228px;flex:none;padding:1rem .6rem;display:flex;flex-direction:column;gap:.3rem;position:sticky;top:66px;height:calc(100vh - 66px);overflow:auto}
-nav.side button{background:transparent;border:none;color:#C9D6F2;text-align:right;font-weight:700;font-size:.95rem;padding:.6rem .8rem;border-radius:10px;display:flex;gap:.55rem;align-items:center;width:100%}
+nav.side button{cursor:pointer;touch-action:manipulation;background:transparent;border:none;color:#C9D6F2;text-align:right;font-weight:700;font-size:.95rem;padding:.6rem .8rem;border-radius:10px;display:flex;gap:.55rem;align-items:center;width:100%}
 nav.side button.active{background:var(--orange);color:#fff}
 nav.side button:hover:not(.active){background:rgba(255,255,255,.08);color:#fff}
 nav.side .foot{margin-top:auto;font-size:.72rem;color:#8FA3CC;padding:.5rem .8rem;line-height:1.6}
@@ -288,7 +290,7 @@ details.panel summary{cursor:pointer;font-weight:900;font-size:1.05rem}
     <div class="panel">
       <h3>استيراد الوحدات</h3>
       <p class="small">الأعمدة: رقم الوحدة، النوع، الدور، مساحة الوحدة (م²)، القيمة المتبقية (ج)، القيمة المتبقية مقدرة بالسهم. رقم الوحدة يتكرر بين الأدوار، فمفتاح الوحدة = النوع + الدور + الرقم. الوحدات بأسهم صفر تُتخطى.</p>
-      <input type="file" id="file-units" accept=".xlsx,.xls,.csv">
+      <input type="file" id="file-units" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv,application/octet-stream">
       <div class="rowflex" style="margin-top:.6rem">
         <button class="btn btn-ghost btn-sm" onclick="downloadTemplate('units')">⬇ قالب الوحدات (Excel)</button>
       </div>
@@ -296,7 +298,7 @@ details.panel summary{cursor:pointer;font-weight:900;font-size:1.05rem}
     <div class="panel">
       <h3>استيراد المساهمين</h3>
       <p class="small">الأعمدة: مسلسل، عدد الأسهم (بدون اسم يظهر المساهم باسم «مساهم رقم {المسلسل}»). ويُقبل أيضًا الكشف الرسمي بالأعمدة: مسلسل، الاسم، عدد الأسهم، نسبة المساهمة، قيمة السهم، إجمالي المبلغ، رقم التليفون، العنوان، ملاحظات. يكفي أحد عمودَي الأسهم (عدد الأسهم أو نسبة المساهمة)، والأسهم قد تكون عشرية. صف العنوان النصي أعلى الجدول يُكتشف ويُتخطى تلقائيًا، وكذلك الصفوف الفارغة وصف الإجمالي.</p>
-      <input type="file" id="file-holders" accept=".xlsx,.xls,.csv">
+      <input type="file" id="file-holders" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv,application/octet-stream">
       <div class="rowflex" style="margin-top:.6rem">
         <button class="btn btn-ghost btn-sm" onclick="downloadTemplate('holders')">⬇ قالب المساهمين (Excel)</button>
       </div>
@@ -619,8 +621,8 @@ function renderValidation(){
   $('validation-report').innerHTML=html; renderRecon();
   /* precheck صفحة التشغيل */
   var pc='';
-  if(v.errors.length){ pc='<div class="alert alert-err"><b>لا يمكن بدء القرعة:</b><br>'+v.errors.map(esc).join('<br>')+'</div>'; $('btn-run').disabled=true; }
-  else { pc='<div class="alert alert-ok">✓ الفحص المبدئي ناجح: الإجماليات متطابقة ('+fmtShares(v.totalU)+' سهمًا) والبيانات بلا أخطاء مؤثرة. المحرك سيتحقق رياضيًا من وجود توزيع كامل قبل عرض أي نتيجة.</div>'; $('btn-run').disabled=false; }
+  if(v.errors.length){ pc='<div class="alert alert-err"><b>لا يمكن بدء القرعة:</b><br>'+v.errors.map(esc).join('<br>')+'</div>'; $('btn-run').disabled=true; $('btn-run').title='أصلح أخطاء التحقق أولًا حتى يتفعّل زر التشغيل'; }
+  else { pc='<div class="alert alert-ok">✓ الفحص المبدئي ناجح: الإجماليات متطابقة ('+fmtShares(v.totalU)+' سهمًا) والبيانات بلا أخطاء مؤثرة. المحرك سيتحقق رياضيًا من وجود توزيع كامل قبل عرض أي نتيجة.</div>'; $('btn-run').disabled=false; $('btn-run').title=''; }
   /* إرشاد عند غياب البيانات: اختيار الملف وعرض المعاينة وحدهما لا يُدخلان البيانات — لا بد من الضغط على «تأكيد الاستيراد» لكل ملف */
   if(!state.units.length && !state.holders.length){
     pc+='<div class="alert alert-info">البيانات لم تدخل بعد: من صفحة «الاستيراد والتحقق» اختر ملف الوحدات ثم اضغط «تأكيد الاستيراد»، ثم اختر ملف المساهمين ثم اضغط «تأكيد الاستيراد». ثم اعتمد «تسوية فرق الإجمالي» إن ظهرت، ثم شغّل القرعة من هنا.</div>';
@@ -661,7 +663,7 @@ function renderDashboard(){
 }
 
 /* ================= الاستيراد ================= */
-var UNIT_MAP={ 'مساحة الوحدة (م²)':'area','القيمة المتبقية مقدرة بالسهم':'shares','القيمة المتبقية (ج)':'value', 'رقم الوحدة':'code','رقم':'code','code':'code','unit':'code','unitcode':'code','unit code':'code','النوع':'type','type':'type','الدور':'floor','floor':'floor','المساحة':'area','area':'area','الأسهم':'shares','عدد الأسهم':'shares','shares':'shares','القيمة':'value','القيمة المالية':'value','value':'value','price':'value','الواجهة':'facing','الموقع':'facing','facing':'facing','الوصف':'desc','description':'desc','desc':'desc','ملاحظات':'notes','notes':'notes' };
+var UNIT_MAP={ 'مساحة الوحدة (م²)':'area','القيمة المتبقية مقدرة بالسهم':'shares','القيمة المتبقية (ج)':'value', 'رقم الوحدة':'code','رقم':'code','code':'code','unit':'code','unitcode':'code','unit code':'code','النوع':'type','type':'type','الدور':'floor','floor':'floor','المساحة':'area','مساحة الوحدة':'area','القيمة المتبقية':'value','القيمة المتبقية مقدرة بالأسهم':'shares','area':'area','الأسهم':'shares','عدد الأسهم':'shares','shares':'shares','القيمة':'value','القيمة المالية':'value','value':'value','price':'value','الواجهة':'facing','الموقع':'facing','facing':'facing','الوصف':'desc','description':'desc','desc':'desc','ملاحظات':'notes','notes':'notes' };
 var HOLDER_MAP={ 'مسلسل':'seq','serial':'seq','seq':'seq','#':'seq',
   'الاسم':'name','اسم المساهم':'name','name':'name',
   'عدد الأسهم':'shares','الأسهم':'shares','shares':'shares',
@@ -698,29 +700,48 @@ function resolveSharesCell(v){
   if(p.value===0) return {present:false};
   return {present:true,value:p.value};
 }
+function importError(msg){
+  toast(msg);
+  $('import-preview').innerHTML='<div class="panel"><div class="alert alert-err">✖ '+esc(msg)+'</div><p class="small">تأكد أن الملف Excel ‏(.xlsx أو .xls) أو CSV، وأن أول صف فيه أسماء الأعمدة كما في القالب، ثم حاول مجددًا.</p></div>';
+  try{ $('import-preview').scrollIntoView({behavior:'smooth',block:'start'}); }catch(e){}
+}
+function decodeCsvBytes(buf){
+  var bytes=new Uint8Array(buf);
+  try{ return new TextDecoder('utf-8',{fatal:true}).decode(bytes); }
+  catch(e){ try{ return new TextDecoder('windows-1256').decode(bytes); }catch(e2){ return new TextDecoder('utf-8').decode(bytes); } }
+}
 function handleFile(kind, file){
   if(!file) return;
-  /* مكتبة قراءة Excel (SheetJS) تُحمَّل من CDN — إن لم تُحمَّل (لا إنترنت أو CDN محجوب) فأي محاولة قراءة ستفشل؛ أظهر رسالة واضحة بدل رسالة الخطأ العامة */
-  if(typeof XLSX==='undefined'){
-    var xmsg='تعذّرت قراءة ملف Excel: مكتبة Excel (SheetJS) غير متاحة. أعد تحميل الصفحة وحاول مجددًا.';
-    toast(xmsg);
-    $('import-preview').innerHTML='<div class="panel"><div class="alert alert-err">✖ '+esc(xmsg)+'</div><p class="small">تأكد من ظهور جدول المعاينة قبل الضغط على «تأكيد الاستيراد».</p></div>';
-    return;
-  }
+  if(typeof XLSX==='undefined'){ importError('تعذّرت قراءة ملف Excel: مكتبة Excel (SheetJS) غير متاحة. أعد تحميل الصفحة وحاول مجددًا.'); return; }
+  $('import-preview').innerHTML='<div class="panel"><p class="small">جارٍ قراءة الملف «'+esc(file.name||'')+'» …</p></div>';
   var reader=new FileReader();
+  reader.onerror=function(){ importError('تعذّرت قراءة الملف من الجهاز — جرّب نسخ الملف إلى مجلد التنزيلات ثم اختره من هناك.'); };
   reader.onload=function(e){
     try{
-      var wb=XLSX.read(new Uint8Array(e.target.result),{type:'array'});
+      var name=String(file.name||'').toLowerCase();
+      var wb;
+      if(/\.(csv|txt)$/.test(name)){
+        /* CSV العربي: SheetJS يفسد الترميز عند القراءة كمصفوفة بايتات — نفك الترميز بأنفسنا (UTF-8 ثم Windows-1256) */
+        wb=XLSX.read(decodeCsvBytes(e.target.result),{type:'string'});
+      }else{
+        wb=XLSX.read(new Uint8Array(e.target.result),{type:'array'});
+      }
+      if(!wb.SheetNames||!wb.SheetNames.length){ importError('الملف لا يحتوي أي ورقة بيانات.'); return; }
       var ws=wb.Sheets[wb.SheetNames[0]];
       var rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
-      if(rows.length<2){ toast('الملف فارغ أو بلا بيانات'); return; }
+      if(rows.length<2){ importError('الملف فارغ أو بلا بيانات.'); return; }
       var map=kind==='units'?UNIT_MAP:HOLDER_MAP;
       var headerIdx=findHeaderRow(rows, map, kind==='units'?'code':'name');
       var headers=(rows[headerIdx]||[]).map(function(h){ return mapHeader(map,h); });
+      if(!headers.some(function(h){return !!h;})){
+        importError('لم يتم التعرف على أعمدة الملف. الأعمدة المتوقعة: '+(kind==='units'?'رقم الوحدة، النوع، الدور، مساحة الوحدة (م²)، القيمة المتبقية (ج)، القيمة المتبقية مقدرة بالسهم':'مسلسل، الاسم، عدد الأسهم')+'.');
+        return;
+      }
       if(kind==='units') parseUnitsImport(rows, headers, headerIdx);
       else parseHoldersImport(rows, headers, headerIdx);
       renderImportPreview();
-    }catch(ex){ toast('تعذرت قراءة الملف — تأكد أنه XLSX أو CSV سليم'); }
+      try{ $('import-preview').scrollIntoView({behavior:'smooth',block:'start'}); }catch(e2){}
+    }catch(ex){ importError('تعذرت قراءة الملف — تأكد أنه XLSX أو XLS أو CSV سليم. ('+(ex&&ex.message?ex.message:ex)+')'); }
   };
   reader.readAsArrayBuffer(file);
 }
@@ -1307,7 +1328,7 @@ function exportRows(rows, filename, fmtType){
   else { var ws=XLSX.utils.aoa_to_sheet(rows); var wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'البيانات'); XLSX.writeFile(wb, filename+'.xlsx'); }
   audit('تصدير تقرير', filename);
 }
-function exportData(kind, fmtType){
+function exportData(kind, fmtType){ if(kind==='units'&&!state.units.length){ toast('لا توجد وحدات لتصديرها — استورد أو أضف وحدات أولًا'); return; } if(kind==='holders'&&!state.holders.length){ toast('لا يوجد مساهمون لتصديرهم — استورد أو أضف مساهمين أولًا'); return; }
   if(kind==='units'){ var rows=[['رقم الوحدة','النوع','الدور','المساحة','عدد الأسهم','القيمة المالية','سعر المتر','الواجهة','الوصف','الحالة','ملاحظات']]; state.units.forEach(function(u){ rows.push([u.code,u.type,u.floor,u.area,u.shares,u.value,u.meter,u.facing,u.desc,u.status,u.notes]); }); exportRows(rows,'الوحدات',fmtType); }
   else { var rows2=[['الرقم التعريفي','مسلسل','اسم المساهم','عدد الأسهم','نسبة المساهمة','الأسهم المعتمدة','قيمة السهم','إجمالي المبلغ','الهاتف','العنوان','بيانات التواصل','الحالة','ملاحظات']]; state.holders.forEach(function(h){ rows2.push([h.id, h.seq||'', h.name, (h.countShares!=null?h.countShares:''), (h.ratio!=null?h.ratio:''), h.shares, (h.shareValue===''||h.shareValue==null?'':h.shareValue), (h.totalAmount===''||h.totalAmount==null?'':h.totalAmount), h.phone, h.address||'', h.contact, h.status, h.notes]); }); exportRows(rows2,'المساهمون',fmtType); }
 }
@@ -1359,7 +1380,7 @@ async function clearAll(){
 }
 
 /* ================= العرض العام ================= */
-function renderAll(){ renderUnits(); renderHolders(); renderValidation(); renderDashboard(); renderResults(); renderSwaps(); renderAudit(); saveState(); }
+function renderAll(){ [renderUnits,renderHolders,renderValidation,renderDashboard,renderResults,renderSwaps,renderAudit].forEach(function(fn){ try{ fn(); }catch(e){ if(window.console) console.error(fn.name,e); } }); try{ saveState(); }catch(e){} }
 
 /* ================= الحفظ التلقائي والنسخة الاحتياطية ================= */
 var STORE_KEY='quraa_state_v1';
@@ -1369,9 +1390,11 @@ function saveState(){ if(state.restoring) return; try{ localStorage.setItem(STOR
 function applySnapshot(txt){
   var o=JSON.parse(txt), s=o&&o.state; if(!s||!s.units||!s.holders) throw new Error('bad');
   state.restoring=true;
-  ['units','holders','versions','swaps','audit'].forEach(function(k){ state[k]=s[k]||[]; });
+  ['units','holders','versions','swaps','audit'].forEach(function(k){ state[k]=Array.isArray(s[k])?s[k]:[]; });
+  state.versions.forEach(function(v){ if(!v||typeof v!=='object') return; if(!Array.isArray(v.allocations)) v.allocations=[]; v.allocations.forEach(function(a){ if(a&&!Array.isArray(a.parts)) a.parts=[]; }); if(!v.settings||typeof v.settings!=='object') v.settings={split:true,shared:true}; if(!v.name) v.name='نسخة'; if(!v.hash) v.hash=''; if(!v.createdAt) v.createdAt=''; });
+  state.audit=state.audit.filter(function(a){ return a&&typeof a==='object'; });
   state.approvedId=s.approvedId||null; state.seqUnit=s.seqUnit||1; state.seqHolder=s.seqHolder||1; state.seqSwap=s.seqSwap||1;
-  state.settings=s.settings||state.settings; state.recon=s.recon||null; state.running=false; state.stopFlag=false;
+  state.settings=Object.assign({},state.settings,(s.settings&&typeof s.settings==='object')?s.settings:{}); state.recon=s.recon||null; state.running=false; state.stopFlag=false;
   var st=state.settings;
   if($('set-split')) $('set-split').checked=!!st.split; if($('set-shared')) $('set-shared').checked=!!st.shared;
   if($('set-maxper')) $('set-maxper').value=st.maxPer; if($('set-versions')) $('set-versions').value=st.versions;
@@ -1411,10 +1434,11 @@ if(!diskSupported()){
   if($('disk-status')) $('disk-status').textContent='هذا المتصفح (مثل فايرفوكس) لا يسمح للصفحة بالكتابة على القرص مباشرة. الحفظ على القرص يتم بزر «تنزيل نسخة احتياطية»، ويُحفظ الملف في مجلد التنزيلات أو في المجلد اللي تختاره إن فعّلت «اسأل أين تحفظ الملفات» في إعدادات فايرفوكس.';
 }
 window.addEventListener('beforeunload', function(){ saveState(); });
+window.addEventListener('error',function(e){ try{ toast('حدث خطأ: '+(e.message||'غير معروف')); }catch(_){} });
 var restored=false;
 try{ var t0=localStorage.getItem(STORE_KEY); if(t0){ applySnapshot(t0); restored=true; } }catch(e0){ state.restoring=false; }
-renderAll();
-audit('فتح التطبيق', restored?'استُعيدت الجلسة المحفوظة تلقائيًا':'بدء جلسة عمل جديدة');
+try{ renderAll(); }catch(e1){}
+try{ audit('فتح التطبيق', restored?'استُعيدت الجلسة المحفوظة تلقائيًا':'بدء جلسة عمل جديدة'); }catch(e2){}
 if(restored) toast('تمت استعادة بياناتك المحفوظة');
 </script>
 </body>
