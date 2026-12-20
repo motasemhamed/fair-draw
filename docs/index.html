@@ -505,7 +505,7 @@ var state = {
   settings: { split: true, shared: true, maxPer: 3, maxPerShop: 3, maxPerFlat: 2, capsV3: 1, versions: 3, timeout: 10, seed: '' },
   running: false, stopFlag: false
 };
-var ALGO_VERSION = 'QuraaEngine 1.7 (Whole-unit-first, strict partner caps: commercial max 3, administrative max 2 preferring none, sharing preferred in commercial over administrative, zero-share serials excluded + non-binding preferences)';
+var ALGO_VERSION = 'QuraaEngine 1.8 (Whole-unit-first, strict partner caps enforced by equal-value repair swaps: commercial max 3, administrative max 2 preferring none, sharing preferred in commercial over administrative, zero-share serials excluded + non-binding preferences)';
 
 /* ================= أدوات ================= */
 function $(id){ return document.getElementById(id); }
@@ -1448,6 +1448,51 @@ function solveFlow(units, holders, rnd, deadline){
     }
     return parts;
   }
+  function repairCaps(parts){
+    /* إصلاح الحدود الصارمة بمبادلات متساوية القيمة بين أي وحدتين (لا عبر وحدات المساهم فقط):
+       تحفظ مجموع كل وحدة ورصيد كل مساهم بالضبط، وتُقبل فقط إن حسّنت
+       [تجاوز الحد، شركاء الإداري، شركاء التجاري، وحدات الثلاثة، المشتركة، الحصص].
+       بدونها كانت كل نتيجة دقيقة تُرفض لتجاوزها الحد فتنتهي المهلة بلا قرعة (2026-12-20). */
+    var capShop=state.settings.maxPerShop>0?state.settings.maxPerShop:3, capFlat=state.settings.maxPerFlat>0?state.settings.maxPerFlat:2;
+    function capOf(ui){ if(!state.settings.shared) return 1; return unitKinds[ui]==='تجاري'?capShop:capFlat; }
+    function unitScore(ui,len){ var shop=unitKinds[ui]==='تجاري';
+      return [len>capOf(ui)?len-capOf(ui):0,(!shop&&len>1)?len-1:0,(shop&&len>1)?len-1:0,len===3?1:0,len>1?1:0,len]; }
+    function has(ui,h){ return parts[ui].some(function(e){return e[0]===h;}); }
+    function swap(u1,h1,u2,h2,x){
+      function dec(u,h){ for(var i=0;i<parts[u].length;i++) if(parts[u][i][0]===h){ parts[u][i][1]-=x; break; } }
+      function add(u,h){ for(var i=0;i<parts[u].length;i++) if(parts[u][i][0]===h){ parts[u][i][1]+=x; return; } parts[u].push([h,x]); }
+      dec(u1,h1); dec(u2,h2); add(u1,h2); add(u2,h1);
+      parts[u1]=parts[u1].filter(function(e){return e[1]>0;});
+      parts[u2]=parts[u2].filter(function(e){return e[1]>0;});
+    }
+    for(var guard=0;guard<500;guard++){
+      var bestMove=null,bestDelta=null;
+      for(var u1=0;u1<parts.length;u1++){
+        if(!(parts[u1].length>capOf(u1)||(unitKinds[u1]!=='تجاري'&&parts[u1].length>1))) continue;
+        for(var i1=0;i1<parts[u1].length;i1++){
+          var h1=parts[u1][i1][0], a1=parts[u1][i1][1];
+          for(var u2=0;u2<parts.length;u2++){
+            if(u2===u1) continue;
+            for(var i2=0;i2<parts[u2].length;i2++){
+              var h2=parts[u2][i2][0], a2=parts[u2][i2][1];
+              if(h2===h1) continue;
+              var x=Math.min(a1,a2);
+              var l1=parts[u1].length-(x===a1?1:0)+(has(u1,h2)?0:1);
+              var l2=parts[u2].length-(x===a2?1:0)+(has(u2,h1)?0:1);
+              var b1=unitScore(u1,parts[u1].length), b2=unitScore(u2,parts[u2].length);
+              var n1=unitScore(u1,l1), n2=unitScore(u2,l2);
+              var delta=n1.map(function(v,i){return v+n2[i]-b1[i]-b2[i];});
+              if(cmpScore(delta,[0,0,0,0,0,0])<0&&(!bestDelta||cmpScore(delta,bestDelta)<0)){ bestDelta=delta; bestMove=[u1,h1,u2,h2,x]; }
+            }
+          }
+        }
+      }
+      if(!bestMove) break;
+      swap(bestMove[0],bestMove[1],bestMove[2],bestMove[3],bestMove[4]);
+      if(deadline&&Date.now()>deadline) break;
+    }
+    return parts;
+  }
   var best=null,bestScore=null,ties=0;
   for(var attempt=0;attempt<attempts;attempt++){
     var roll=rnd(); var parts=attempt===0?constructCapped(true):(roll<0.6?constructCapped(false):(roll<0.85?constructHybrid(false):construct(false)));
@@ -1457,7 +1502,7 @@ function solveFlow(units, holders, rnd, deadline){
     else if(cmp===0){ ties++; if(rnd()<1/ties) best=parts; }
     if(deadline&&attempt%8===7&&Date.now()>deadline) break;
   }
-  best=improve(best);
+  best=repairCaps(improve(best));
   var alloc={};
   units.forEach(function(u,ui){
     alloc[u.id]=best[ui].map(function(p){ return {holderId:holders[p[0]].id,shares:fromScaled(p[1])}; });
@@ -1521,8 +1566,7 @@ function solveWhole(units, holders, rnd, deadline){
     for(var attempt=0; attempt<200; attempt++){
       var alloc=solveFlow(units, holders, rnd, deadline);
       var okMax=true;
-      if(state.settings.maxPer>0){ units.forEach(function(u){ if(alloc[u.id].length>state.settings.maxPer) okMax=false; }); }
-      if(!state.settings.shared){ units.forEach(function(u){ if(alloc[u.id].length>1) okMax=false; }); }
+      units.forEach(function(u){ var cap=!state.settings.shared?1:(unitKind(u)==='تجاري'?(state.settings.maxPerShop||3):(state.settings.maxPerFlat||2)); if(alloc[u.id].length>cap) okMax=false; });
       if(okMax) return { status:'solved', alloc:alloc, nodes:attempt+1 };
       if(Date.now()>deadline) return { status:'timeout', nodes:attempt };
     }
@@ -1614,7 +1658,7 @@ function runLottery(){
       html='<div class="alert alert-warn">⏹ تم إيقاف البحث بأمرك — الحالة غير محسومة، ولم يُعتمد أي توزيع.</div>';
       audit('تشغيل قرعة','أوقف المستخدم البحث');
     } else {
-      html='<div class="alert alert-warn">⏱ <b>انتهت المهلة دون نتيجة محسومة:</b> لم يُثبت وجود حل ولم يُثبت عدم وجوده ضمن الحد الزمني والمحاولات. جرّب رفع الحد الزمني، أو تفعيل تجزئة الحصص. لم يتم عرض أي توزيع جزئي.</div>';
+      html='<div class="alert alert-warn">⏱ <b>انتهت المهلة دون نتيجة محسومة:</b> لم يُثبت وجود حل ولم يُثبت عدم وجوده ضمن الحد الزمني والمحاولات. جرّب رفع الحد الزمني أو تقليل عدد النسخ؛ وإن كانت تجزئة الحصص مقفولة ففعّلها. لم يتم عرض أي توزيع جزئي.</div>';
       audit('تشغيل قرعة','انتهت المهلة دون حسم');
     }
     html+='<p class="small">سجل المحاولات: '+attemptsLog.map(function(a){return 'بذرة '+a.seed+' ← '+esc(a.status);}).join(' | ')+'</p>';
