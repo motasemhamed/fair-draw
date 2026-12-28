@@ -346,7 +346,7 @@ details.panel summary{cursor:pointer;font-weight:900;font-size:1.05rem}
       <div class="field"><label for="set-maxper-flat">الحد الأقصى للشركاء في الشقة الإدارية (الافتراضي 2، والأفضل بلا شركاء إطلاقًا)</label><input type="number" id="set-maxper-flat" min="1" step="1" value="2" onchange="saveSettings()"></div>
       <div class="field"><label for="set-versions">عدد نسخ القرعة المطلوبة</label><input type="number" id="set-versions" min="1" max="10" step="1" value="3" onchange="saveSettings()"></div>
       <div class="field"><label for="set-timeout">الحد الزمني للبحث عن كل نسخة (ثوانٍ)</label><input type="number" id="set-timeout" min="2" max="60" step="1" value="10" onchange="saveSettings()"></div>
-      <div class="field"><label for="set-seed">البذرة العشوائية (Seed) — اتركها فارغة لعشوائية جديدة</label><input type="number" id="set-seed" step="1" placeholder="مثال: 2026" onchange="saveSettings()"></div>
+      <div class="field"><label for="set-seed">بذرة القرعة المشتقة من القيمة العلنية (تُضبط من صفحة الضمانات أمام الحاضرين، ولا تغير يدويًا)</label><input type="number" id="set-seed" step="1" placeholder="مثال: 2026" onchange="saveSettings()"></div>
     </div>
     <p class="small">نفس البذرة + نفس البيانات + نفس الإعدادات = نفس النتائج تمامًا، حتى يمكن إعادة إنتاج أي قرعة وتدقيقها لاحقًا.</p>
   </div>
@@ -455,13 +455,24 @@ details.panel summary{cursor:pointer;font-weight:900;font-size:1.05rem}
 <!-- ============ GUARANTEES ============ -->
 <section class="page" id="page-guarantees">
   <h2 class="ptitle">ضمانات القرعة النهائية</h2>
-  <p class="pdesc">خمس ضمانات قبل القرعة النهائية دون تغيير قواعد التوزيع: محضر شفافية قبل التشغيل، وبعد التشغيل تقرير رغبات فردي وتقرير عدالة مقارنة واختبار أمثلية مستقل وبصمة اعتماد نهائية. كلها بالمسلسل فقط بلا أسماء، وتصدّر PDF فقط.</p>
+  <p class="pdesc">ضمانات القرعة النهائية والإصلاحات الثمانية دون تغيير قواعد التوزيع الأخرى: لا تعديل تلقائي لأسهم أحد عند اختلاف الإجماليات، محضر شفافية وبصمة بيانات وإعدادات تثبت وتنشر قبل القرعة ثم قيمة علنية تشتق منها البذرة أمام الحاضرين، وبعد التشغيل تقارير الرغبات الفردي والرصيد والعدالة المقارنة ومقارنة البدائل والأمثلية المستقل والسجل متسلسل البصمات وبصمة الاعتماد النهائية. كلها بالمسلسل فقط بلا أسماء، وتصدّر PDF فقط.</p>
   <div class="panel">
     <h3>قبل القرعة</h3>
     <div class="rowflex no-print">
       <button class="btn btn-primary" onclick="showGuarantee('minutes')">عرض محضر الشفافية</button>
       <button class="btn btn-navy" onclick="downloadGuaranteePDF('minutes')">محضر الشفافية — PDF</button>
+      <button class="btn btn-ghost" onclick="showGuarantee('chain')">سجل متسلسل البصمات</button>
+      <button class="btn btn-navy" onclick="downloadGuaranteePDF('chain')">السجل — PDF</button>
     </div>
+    <div id="gu-commitment-status" style="margin-top:.7rem"></div>
+    <div class="rowflex no-print" style="margin-top:.6rem">
+      <button class="btn btn-primary" onclick="freezeCommitment()">1) تثبيت بصمة البيانات والإعدادات قبل القرعة</button>
+    </div>
+    <p class="small">انشر البصمة المثبتة خارج الجهاز (مطبوعة أو موقعة من الحاضرين أو منشورة علنًا) قبل معرفة القيمة العلنية. أي تغيير في البيانات أو الإعدادات بعدها يبطلها ويوقف القرعة حتى إعادة التثبيت والنشر.</p>
+    <div class="field"><label for="gu-public-value">2) القيمة العلنية التي لا يتحكم فيها أحد، كما ظهرت أمام الحاضرين (نتيجة سحب علني أعلن بعد نشر البصمة مثلًا)</label>
+    <input id="gu-public-value" placeholder="مثال: أرقام السحب العلني بتاريخه"></div>
+    <button class="btn btn-primary no-print" onclick="enterPublicSeed()">اشتقاق بذرة القرعة علنًا من القيمة العلنية</button>
+    <div id="gu-public-seed-status" style="margin-top:.6rem"></div>
   </div>
   <div class="panel">
     <h3>بعد القرعة — اختر النسخة</h3>
@@ -477,6 +488,10 @@ details.panel summary{cursor:pointer;font-weight:900;font-size:1.05rem}
       <button class="btn btn-navy" onclick="downloadGuaranteePDF('optimality')">الأمثلية المستقل — PDF</button>
       <button class="btn btn-ghost" onclick="showGuarantee('fingerprint')">بصمة الاعتماد النهائية</button>
       <button class="btn btn-navy" onclick="downloadGuaranteePDF('fingerprint')">البصمة — PDF</button>
+      <button class="btn btn-ghost" onclick="showGuarantee('balance')">تقرير الرصيد قبل السداد وبعده وبعد التخصيص</button>
+      <button class="btn btn-navy" onclick="downloadGuaranteePDF('balance')">تقرير الرصيد — PDF</button>
+      <button class="btn btn-ghost" onclick="showGuarantee('alternatives')">مقارنة الحلول البديلة</button>
+      <button class="btn btn-navy" onclick="downloadGuaranteePDF('alternatives')">مقارنة البدائل — PDF</button>
     </div>
     <div class="rowflex no-print" style="margin-top:.8rem">
       <button class="btn btn-primary" onclick="issueFinalFingerprint()">إصدار وحفظ بصمة الاعتماد النهائية</button>
@@ -492,7 +507,7 @@ details.panel summary{cursor:pointer;font-weight:900;font-size:1.05rem}
 <!-- ============ AUDIT ============ -->
 <section class="page" id="page-audit">
   <h2 class="ptitle">سجل التدقيق</h2>
-  <p class="pdesc">سجل زمني بكل عملية مؤثرة (إضافة، تعديل، حذف، استيراد، تشغيل قرعة، اعتماد، مبادلة) — يُضاف إليه فقط ولا يُعدَّل.</p>
+  <p class="pdesc">سجل زمني متسلسل البصمات بكل عملية مؤثرة (إضافة، تعديل، حذف، استيراد، تثبيت بصمة، قيمة علنية، تشغيل قرعة، اعتماد، مبادلة) — أي تعديل أو حذف أو إعادة ترتيب يكسر السلسلة ويكشف. نشر رأس السلسلة خارج الجهاز وقت القرعة هو ما يجعله غير قابل للتعديل عمليًا.</p>
   <div id="audit-list"></div>
 </section>
 
@@ -538,6 +553,7 @@ var state = {
   units: [], holders: [], versions: [], approvedId: null, swaps: [],
   ownerGroups: defaultOwnerGroups(), seqOwnerGroup: 8,
   audit: [], seqUnit: 1, seqHolder: 1, seqSwap: 1,
+  excludedHolders: [], commitment: null, publicSeed: null,
   settings: { split: true, shared: true, maxPer: 3, maxPerShop: 3, maxPerFlat: 2, capsV3: 1, versions: 3, timeout: 10, seed: '' },
   running: false, stopFlag: false
 };
@@ -558,7 +574,40 @@ function fmtShares(n){ var v=Math.round((parseFloat(n)||0)*SHARE_SCALE)/SHARE_SC
 function fmtSharesExact(n){ var v=Math.round((parseFloat(n)||0)*SHARE_SCALE)/SHARE_SCALE; return v.toLocaleString('en-US',{maximumFractionDigits:5}); }
 function nowStr(){ return new Date().toLocaleString('ar-EG'); }
 function toast(msg){ var t=$('toast'); t.textContent=msg; t.style.display='block'; setTimeout(function(){ t.style.display='none'; }, 3200); }
-function audit(action, details){ state.audit.unshift({ time: nowStr(), action: action, details: details||'' }); renderAudit(); saveState(); }
+function auditHashOf(e){ return sha256Hex([e.prevHash||'',e.seq,e.time,e.action,e.details||'',e.meta||''].join('|')); }
+function audit(action, details, meta){
+  /* سجل متسلسل البصمات: كل قيد يربط بصمة القيد السابق، فأي تعديل أو حذف أو
+     إعادة ترتيب يكسر السلسلة ويكشف عند التحقق. نشره خارج الجهاز وقت القرعة
+     هو ما يجعله غير قابل للتعديل عمليًا، لأن من يملك الجهاز وحده يستطيع إعادة
+     بناء سلسلة كاملة جديدة قبل النشر. */
+  var prev=state.audit.length?state.audit[state.audit.length-1]:null;
+  var e={ seq:prev?(prev.seq||state.audit.length)+1:1, time:nowStr(), action:action,
+    details:details||'', meta:meta?JSON.stringify(meta):'', prevHash:prev?(prev.hash||''):'' };
+  e.hash=auditHashOf(e);
+  state.audit.push(e); renderAudit(); saveState();
+  return e;
+}
+function verifyAuditChain(){
+  var prevHash='';
+  for(var i=0;i<state.audit.length;i++){
+    var e=state.audit[i];
+    if((e.prevHash||'')!==prevHash) return {ok:false,at:e.seq||i+1,why:'بصمة القيد السابق لا تطابق'};
+    if(e.hash!==auditHashOf(e)) return {ok:false,at:e.seq||i+1,why:'بصمة القيد نفسه لا تطابق محتواه — عُدّل بعد تسجيله'};
+    prevHash=e.hash;
+  }
+  return {ok:true,count:state.audit.length,head:prevHash};
+}
+function migrateAuditChain(){
+  /* قيود قديمة بلا بصمات: كانت محفوظة الأحدث أولًا؛ تُرتب زمنيًا وتُختم بسلسلة
+     الآن مع إعلان أن ختمها بدأ من هذه اللحظة لا من وقت حدوثها الأصلي */
+  if(!state.audit.length||state.audit.every(function(e){return e.hash;})) return false;
+  var old=state.audit.slice().reverse(), prevHash='';
+  state.audit=old.map(function(e,i){
+    var n={seq:i+1,time:e.time||'',action:e.action||'',details:e.details||'',meta:e.meta||'',prevHash:prevHash};
+    n.hash=auditHashOf(n); prevHash=n.hash; return n;
+  });
+  return true;
+}
 function mulberry32(a){ return function(){ a|=0; a=a+0x6D2B79F5|0; var t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
 function shuffle(arr, rnd){ var a=arr.slice(); for(var i=a.length-1;i>0;i--){ var j=Math.floor(rnd()*(i+1)); var x=a[i]; a[i]=a[j]; a[j]=x; } return a; }
 function sha256(str){
@@ -657,8 +706,68 @@ function renderHolders(){
 
 
 /* ================= اختيارات المساهمين (أولوية بعد الحقوق الدقيقة والقيود الملزمة) ================= */
-function emptyPref(){ return {intent:null,type:null,partnership:null,preferred:[],avoid:[],sameUnitWith:null,governing:false,notes:''}; }
-function hasPref(h){ var p=h&&h.pref; return !!(p&&(p.intent||p.type||p.partnership||(p.preferred&&p.preferred.length)||(p.avoid&&p.avoid.length)||p.sameUnitWith||p.governing)); }
+function emptyPref(){ return {intent:null,type:null,partnership:null,preferred:[],avoid:[],sameUnitWith:null,governing:false,notes:'',floorWant:null,specialConditions:[],textConverted:[]}; }
+function normalizeFloor(v){
+  var t=String(v==null?'':v).replace(/[٠-٩]/g,function(c){return '٠١٢٣٤٥٦٧٨٩'.indexOf(c);});
+  if(/أرضي|ارضي|ground/i.test(t)) return 'الأرضي';
+  var words={'الأول':'الأول','الاول':'الأول','الثاني':'الثاني','الثالث':'الثالث','الرابع':'الرابع','الخامس':'الخامس','السادس':'السادس','السابع':'السابع','الثامن':'الثامن','التاسع':'التاسع','العاشر':'العاشر'};
+  for(var w in words) if(t.indexOf(w)>-1) return words[w];
+  var m=/(?:الدور|دور)\s*(\d+)/.exec(t); if(m) return 'الدور '+m[1];
+  return null;
+}
+function floorMatches(want, unitFloor){
+  if(!want) return false;
+  var a=normalizeFloor(want)||String(want), b=normalizeFloor(unitFloor)||String(unitFloor||'');
+  return a===b||String(unitFloor||'').indexOf(a)>-1;
+}
+function parseTextWishes(h){
+  /* تحويل الرغبات المكتوبة نصيًا إلى اختيارات قابلة للمعالجة، مع الاحتفاظ
+     بالنص الأصلي كاملًا. ما صُنّف يعالج في المحرك كأي اختيار، وما لم يقبل
+     التصنيف يبقى شرطًا خاصًا معلنًا في التقارير ولا يسقط ولا يعالج صامتًا.
+     لا يلغي اختيارًا منظمًا موجودًا: عند التعارض يبقى المنظم ويعلن النص. */
+  if(!h) return h;
+  if(!h.pref) h.pref=emptyPref();
+  var p=h.pref, text=String(p.notes||'').trim();
+  if(!text){ p.specialConditions=p.specialConditions||[]; p.textConverted=p.textConverted||[]; return h; }
+  var converted=[], special=[];
+  function setField(field,value,label){
+    if(!value) return;
+    if(!p[field]){ p[field]=value; converted.push(label+': '+value); }
+    else if(p[field]!==value) special.push('تعارض نصي مع اختيار منظم في '+label+': النص يقول «'+value+'» والمعتمد المنظم «'+p[field]+'» — بقي المنظم ولم يلغ النص');
+  }
+  var sentences=text.split(/[؛;\n]+/).map(function(x){return x.trim();}).filter(Boolean);
+  sentences.forEach(function(sent){
+    var used=false, m;
+    if(/نفس الوحدة|وحدة واحدة مع/.test(sent)){
+      m=/مسلسل\s*([0-9٠-٩]+)/.exec(sent)||/مع\s+([0-9٠-٩]+)/.exec(sent);
+      if(m){ setField('sameUnitWith',normSeq(m[1]),'نفس الوحدة مع مسلسل'); used=true; }
+    }
+    if(/نسبة حاكمة|أغلبية|الاغلبية|حاكمة/.test(sent)){ if(!p.governing){ p.governing=true; converted.push('نسبة حاكمة'); } used=true; }
+    if(/لا أريد|لا اريد|بعيد عن|تجنب|دون شريك اسمه|بدون مسلسل/.test(sent)){
+      m=/مسلسل\s*([0-9٠-٩]+)/.exec(sent)||/عن\s+([0-9٠-٩]+)/.exec(sent)||/مع\s+([0-9٠-٩]+)/.exec(sent);
+      if(m){ var av=normSeq(m[1]); p.avoid=p.avoid||[]; if(p.avoid.indexOf(av)<0)p.avoid.push(av); converted.push('تجنب مسلسل '+av); used=true; }
+    } else if(/شريك|بجوار|جوار|مع مسلسل/.test(sent)){
+      m=/مسلسل\s*([0-9٠-٩]+)/.exec(sent);
+      if(m&&!/نفس الوحدة/.test(sent)){ var pr=normSeq(m[1]); p.preferred=p.preferred||[]; if(p.preferred.indexOf(pr)<0)p.preferred.push(pr); converted.push('شريك مفضل مسلسل '+pr); used=true; }
+    }
+    if(/تجاري|محل/.test(sent)&&!/لا أريد|لا اريد|لا يريد/.test(sent)){ setField('type','تجاري','نوع الوحدة'); used=true; }
+    else if(/إداري|اداري|شقة|مكتب/.test(sent)&&!/لا أريد|لا اريد|لا يريد/.test(sent)){ setField('type','إداري','نوع الوحدة'); used=true; }
+    if(/استحواذ|شراء حصص|أشتري حصص|اشتري حصص/.test(sent)){ setField('intent','استحواذ','النية'); used=true; }
+    else if(/بيع|أبيع|ابيع/.test(sent)){ setField('intent','بيع','النية'); used=true; }
+    else if(/احتفاظ|أحتفظ|احتفظ/.test(sent)){ setField('intent','احتفاظ','النية'); used=true; }
+    if(/وحدة كاملة|منفرد|بدون شركاء|دون شركاء|بلا شركاء|وحده/.test(sent)){ setField('partnership','يفضل وحدة كاملة','موقف الشراكة'); used=true; }
+    else if(/يقبل شراكة|أقبل شراكة|اقبل شراكة|لا مانع من الشراكة/.test(sent)){ setField('partnership','يقبل شراكة عند الضرورة','موقف الشراكة'); used=true; }
+    var fl=normalizeFloor(sent);
+    if(fl&&/دور|أرضي|ارضي/.test(sent)){ setField('floorWant',fl,'الدور المفضل'); used=true; }
+    if(!used) special.push(sent);
+    else if(/شرط|بشرط|على أن|فقط إذا|إلا إذا|قريب من|واجهة|مدخل|مصعد|أسانسير|اسانسير|بحري|قبلي|شرقي|غربي/.test(sent))
+      special.push(sent+' (جزء منه صُنّف أعلاه وبقي الشرط الخاص معلنًا كما كتب)');
+  });
+  p.textConverted=converted;
+  p.specialConditions=special;
+  return h;
+}
+function hasPref(h){ var p=h&&h.pref; return !!(p&&(p.intent||p.type||p.partnership||(p.preferred&&p.preferred.length)||(p.avoid&&p.avoid.length)||p.sameUnitWith||p.governing||p.floorWant||(p.specialConditions&&p.specialConditions.length))); }
 function unitKind(u){ var t=String((u&&u.type)||''); if(/محل|تجاري/.test(t)) return 'تجاري'; if(/إداري|مكتب|شقق|شقة/.test(t)) return 'إداري'; return null; }
 function mergePrefs(members,label,warnings){
   var out=emptyPref();
@@ -669,6 +778,12 @@ function mergePrefs(members,label,warnings){
   });
   ['preferred','avoid'].forEach(function(k){ members.forEach(function(h){ ((h.pref&&h.pref[k])||[]).forEach(function(x){ if(out[k].indexOf(x)<0) out[k].push(x); }); }); });
   out.preferred=out.preferred.filter(function(x){return out.avoid.indexOf(x)<0;});
+  var fl=[]; members.forEach(function(h){ var v=h.pref&&h.pref.floorWant; if(v&&fl.indexOf(v)<0) fl.push(v); });
+  if(fl.length===1) out.floorWant=fl[0];
+  else if(fl.length>1 && warnings) warnings.push('تعارض اختيارات المالك المجمع «'+label+'» في الدور المفضل: '+fl.join(' / ')+' — لم يُعتمد أي اختيار في هذه المجموعة حتى يُصحح الملف');
+  members.forEach(function(h){ ((h.pref&&h.pref.specialConditions)||[]).forEach(function(x){ if(out.specialConditions.indexOf(x)<0) out.specialConditions.push(x); });
+    ((h.pref&&h.pref.textConverted)||[]).forEach(function(x){ if(out.textConverted.indexOf(x)<0) out.textConverted.push(x); }); });
+  out.notes=members.map(function(h){return h.pref&&h.pref.notes;}).filter(Boolean).join('؛ ');
   var su=[]; members.forEach(function(h){ var v=h.pref&&h.pref.sameUnitWith; if(v&&su.indexOf(v)<0) su.push(v); });
   out.sameUnitWith=su.length===1?su[0]:null;
   out.governing=members.length>0&&members.every(function(h){ return !!(h.pref&&h.pref.governing); });
@@ -683,17 +798,32 @@ function intentPairScore(a,b){
   return 0;
 }
 function prefSummaryOf(alloc,units,holders){
+  /* نسبة تحقيق رغبات واضحة وموزونة، تفصل عدد الأشخاص عن عدد طلبات التخصيص:
+     الصيغة المعلنة: النسبة الإجمالية = مجموع الطلبات المحققة ÷ مجموع كل
+     الطلبات المقاسة × 100، وكل طلب وزن واحد: طلب نوع/دور لكل حصة تخصيص،
+     وطلب وحدة كاملة لكل كيان تخصيص، وطلب شريك مفضل/مطلوب تجنبه لكل زوج
+     مطلوب، وتوافق نية لكل زوج شركاء فعلي، ونفس الوحدة الحاكمة طلب واحد
+     للزوج. لا متوسط فئات، فلا تساوي فئة صغيرة فئة كبيرة. وعدد الأشخاص
+     (المسلسلات) يعلن منفصلًا عن عدد طلبات التخصيص (الحصص) وعن عدد الطلبات. */
   var byId={}; holders.forEach(function(h){ byId[h.id]=h; });
+  var personsTotal=0,personsWithChoices=0;
+  holders.forEach(function(h){
+    var n=(h.seqs&&h.seqs.length)?h.seqs.length:1;
+    personsTotal+=n; if(hasPref(h)) personsWithChoices+=n;
+  });
   var withChoices=holders.filter(hasPref).length;
-  var typeElig=0,typeOk=0,wholeElig=0,wholeOk=0,compat=0,conflict=0,neutral=0;
-  var holderStakes={},holderShared={};
+  var typeElig=0,typeOk=0,floorElig=0,floorOk=0,wholeElig=0,wholeOk=0,compat=0,conflict=0,neutral=0;
+  var holderStakes={},holderShared={},allocationRequests=0;
   units.forEach(function(u){
     var parts=alloc[u.id]||[],kind=unitKind(u);
+    var persons=parts.length+(parts.some(function(p){return byId[p.holderId]&&byId[p.holderId].linkedPair;})?1:0);
     parts.forEach(function(p){
       var h=byId[p.holderId]; if(!h) return;
       holderStakes[h.id]=(holderStakes[h.id]||0)+1;
-      if(parts.length>1) holderShared[h.id]=1;
+      if(hasPref(h)) allocationRequests++;
+      if(persons>1) holderShared[h.id]=1;
       if(h.pref&&(h.pref.type==='إداري'||h.pref.type==='تجاري')&&kind){ typeElig++; if(h.pref.type===kind) typeOk++; }
+      if(h.pref&&h.pref.floorWant){ floorElig++; if(floorMatches(h.pref.floorWant,u.floor)) floorOk++; }
     });
     for(var i=0;i<parts.length;i++) for(var j=i+1;j<parts.length;j++){
       var a=byId[parts[i].holderId],b=byId[parts[j].holderId]; if(!a||!b) continue;
@@ -704,7 +834,6 @@ function prefSummaryOf(alloc,units,holders){
     }
   });
   holders.forEach(function(h){ if(h.pref&&h.pref.partnership==='يفضل وحدة كاملة'&&holderStakes[h.id]){ wholeElig++; if(!holderShared[h.id]) wholeOk++; } });
-  /* شركاء مفضلون/مطلوب تجنبهم + نسبة تحقيق إجمالية (طلب معتصم 2026-12-20: تُعرض كنسبة مئوية) */
   var seqToId={}, together={};
   holders.forEach(function(h){ (h.seqs||[h.seq]).forEach(function(sq){ if(sq!=null&&String(sq)!=='') seqToId[normSeq(sq)]=h.id; }); });
   units.forEach(function(u){ var parts=alloc[u.id]||[];
@@ -714,24 +843,34 @@ function prefSummaryOf(alloc,units,holders){
     (h.pref.preferred||[]).forEach(function(sq){ var t=seqToId[normSeq(sq)]; if(t&&t!==h.id){ partnerElig++; if(together[h.id+'|'+t]) partnerOk++; } });
     (h.pref.avoid||[]).forEach(function(sq){ var t=seqToId[normSeq(sq)]; if(t&&t!==h.id){ partnerElig++; if(!together[h.id+'|'+t]) partnerOk++; } });
   });
-  var typePct=typeElig?Math.round(typeOk/typeElig*1000)/10:null;
-  var wholePct=wholeElig?Math.round(wholeOk/wholeElig*1000)/10:null;
-  var partnerPct=partnerElig?Math.round(partnerOk/partnerElig*1000)/10:null;
+  var linkedElig=0,linkedOk=0;
+  holders.forEach(function(h){ if(h.linkedPair){ linkedElig++; if(holderStakes[h.id]===1) linkedOk++; } });
+  function pct(ok,elig){ return elig?Math.round(ok/elig*1000)/10:null; }
   var intentTotal=compat+conflict+neutral;
-  var intentPct=intentTotal?Math.round(compat/intentTotal*1000)/10:null;
-  var cats=[typePct,wholePct,partnerPct,intentPct].filter(function(v){return v!=null;});
-  var overallPct=cats.length?Math.round(cats.reduce(function(a,b){return a+b;},0)/cats.length*10)/10:null;
-  return {withChoices:withChoices,totalHolders:holders.length,typeEligible:typeElig,typeMatched:typeOk,
-    typePct:typePct,wholeEligible:wholeElig,wholeMatched:wholeOk,wholePct:wholePct,
-    partnerEligible:partnerElig,partnerMatched:partnerOk,partnerPct:partnerPct,
-    intentPct:intentPct,overallPct:overallPct,
+  var wishRequests=typeElig+floorElig+wholeElig+partnerElig+intentTotal+linkedElig;
+  var wishFulfilled=typeOk+floorOk+wholeOk+partnerOk+compat+linkedOk;
+  return {withChoices:withChoices,totalHolders:holders.length,
+    personsTotal:personsTotal,personsWithChoices:personsWithChoices,
+    allocationRequests:allocationRequests,wishRequests:wishRequests,wishFulfilled:wishFulfilled,
+    formula:'النسبة الإجمالية = الطلبات المحققة ÷ كل الطلبات المقاسة × 100، وكل طلب وزن واحد (نوع ودور لكل حصة، وحدة كاملة لكل كيان، شريك لكل زوج مطلوب، توافق نية لكل زوج فعلي، نفس الوحدة الحاكمة طلب للزوج) — لا متوسط فئات',
+    typeEligible:typeElig,typeMatched:typeOk,typePct:pct(typeOk,typeElig),
+    floorEligible:floorElig,floorMatched:floorOk,floorPct:pct(floorOk,floorElig),
+    wholeEligible:wholeElig,wholeMatched:wholeOk,wholePct:pct(wholeOk,wholeElig),
+    partnerEligible:partnerElig,partnerMatched:partnerOk,partnerPct:pct(partnerOk,partnerElig),
+    intentPct:pct(compat,intentTotal),overallPct:pct(wishFulfilled,wishRequests),
     compatiblePairs:compat,conflictingPairs:conflict,neutralPairs:neutral};
 }
 function prefSummaryText(ps){
   if(!ps) return '';
-  var t='نسبة تحقيق رغبات المساهمين: '+(ps.overallPct!=null?ps.overallPct+'%':'غير قابلة للقياس بعد')+' (أولوية بعد الحقوق الدقيقة والقيود الملزمة وقبل تقليل الاشتراك والتجزئة، بلا وعد بتحقيق كل رغبة؛ متوسط الفئات القابلة للقياس) • لدى '+ps.withChoices+' من '+ps.totalHolders+' مالكًا اختيارات';
-  if(ps.typePct!=null) t+=' • تحقيق نوع الوحدة المفضل '+ps.typeMatched+'/'+ps.typeEligible+' حصة ('+ps.typePct+'%)';
-  if(ps.wholePct!=null) t+=' • تفضيل الوحدة الكاملة تحقق لـ '+ps.wholeMatched+'/'+ps.wholeEligible+' ('+ps.wholePct+'%)';
+  var t='نسبة تحقيق رغبات المساهمين: '+(ps.overallPct!=null?ps.overallPct+'%':'غير قابلة للقياس بعد')
+    +' — الصيغة المعلنة: '+(ps.formula||'طلبات محققة ÷ كل الطلبات المقاسة')
+    +' • أشخاص (مسلسلات) لديهم اختيارات: '+(ps.personsWithChoices!=null?ps.personsWithChoices:ps.withChoices)+' من '+(ps.personsTotal!=null?ps.personsTotal:ps.totalHolders)
+    +' شخصًا، منفصلين عن طلبات التخصيص (حصص من لديهم اختيارات): '+(ps.allocationRequests!=null?ps.allocationRequests:'—')
+    +' طلب تخصيص، وعن طلبات الرغبات المقاسة: '+(ps.wishFulfilled!=null?ps.wishFulfilled+' محققة من ':'')+(ps.wishRequests!=null?ps.wishRequests:'—')+' طلبًا'
+    +' (أولوية بعد الحقوق الدقيقة والقيود الملزمة وقبل تقليل الاشتراك والتجزئة، بلا وعد بتحقيق كل رغبة)';
+  if(ps.typePct!=null) t+=' • نوع الوحدة '+ps.typeMatched+'/'+ps.typeEligible+' حصة ('+ps.typePct+'%)';
+  if(ps.floorPct!=null) t+=' • الدور المفضل '+ps.floorMatched+'/'+ps.floorEligible+' حصة ('+ps.floorPct+'%)';
+  if(ps.wholePct!=null) t+=' • الوحدة الكاملة '+ps.wholeMatched+'/'+ps.wholeEligible+' ('+ps.wholePct+'%)';
   if(ps.partnerPct!=null) t+=' • شركاء مفضلون/مطلوب تجنبهم '+ps.partnerMatched+'/'+ps.partnerEligible+' ('+ps.partnerPct+'%)';
   t+=' • تركيبات شركاء متوافقة النية '+ps.compatiblePairs+'، متعارضة '+ps.conflictingPairs+'، محايدة '+ps.neutralPairs+(ps.intentPct!=null?' ('+ps.intentPct+'%)':'');
   t+=' • رُتِّب المساهمون والوحدات ترتيبًا قانونيًا ثابتًا قبل بدء المحرك ثم خُلط ترتيبهما عشوائيًا بالبذرة نفسها داخل بناء كل محاولة، فلا أفضلية لترتيب الأرقام ولا لموضع في القائمة';
@@ -945,7 +1084,7 @@ function renderValidation(){
   else { pc='<div class="alert alert-ok">✓ الفحص المبدئي ناجح: الإجماليات متطابقة ('+fmtShares(v.totalU)+' سهمًا) والبيانات بلا أخطاء مؤثرة. المحرك سيتحقق رياضيًا من وجود توزيع كامل قبل عرض أي نتيجة.</div>'; $('btn-run').disabled=false; $('btn-run').title=''; }
   /* إرشاد عند غياب البيانات: اختيار الملف وعرض المعاينة وحدهما لا يُدخلان البيانات — لا بد من الضغط على «تأكيد الاستيراد» لكل ملف */
   if(!state.units.length && !state.holders.length){
-    pc+='<div class="alert alert-info">البيانات لم تدخل بعد: من صفحة «الاستيراد والتحقق» اختر ملف الوحدات ثم اضغط «تأكيد الاستيراد»، ثم اختر ملف المساهمين ثم اضغط «تأكيد الاستيراد». ثم اعتمد «تسوية فرق الإجمالي» إن ظهرت، ثم شغّل القرعة من هنا.</div>';
+    pc+='<div class="alert alert-info">البيانات لم تدخل بعد: من صفحة «الاستيراد والتحقق» اختر ملف الوحدات ثم اضغط «تأكيد الاستيراد»، ثم اختر ملف المساهمين ثم اضغط «تأكيد الاستيراد». ثم إن اختلف الإجماليان فالقرعة متوقفة ولن تُعدَّل أسهم أحد تلقائيًا؛ صحّح الملفات بقرار صريح ثم أعد الاستيراد.</div>';
   }
   var pendKinds=[];
   if(pendingImport.units) pendKinds.push('الوحدات');
@@ -1170,6 +1309,7 @@ function parseHoldersImport(rows, headers, headerIdx){
     if(suList.length>1) warns.push('صف '+rowNum+' — '+who+': أكثر من مسلسل في اختيار نفس الوحدة ('+suList.join('، ')+') — اعتُمد الأول فقط');
     pref.governing=prefMark(obj.prefGoverning)||String(obj.prefGoverning==null?'':obj.prefGoverning).trim().indexOf('نعم')===0;
     pref.notes=String(obj.prefNotes||'').trim();
+    parseTextWishes({pref:pref});
     parsed.push({
       seq:seq, shares:approved, ownedShares:ownedShares, remainingShares:remainingShares,
       entryStatus:entryStatus, entryAlert:entryAlert,
@@ -1222,6 +1362,7 @@ function previewHtml(p){
   var html='<div class="panel"><h3>معاينة الاستيراد — '+(isU?'الوحدات':'المساهمون')+' ('+p.rows.length+' صف صالح)</h3>';
   if(!isU && p.skipped){
     var skipTotal=p.skipped.empty+p.skipped.total+p.skipped.noName+p.noShares.length+(p.excluded?p.excluded.length:0);
+    html+='<div class="alert alert-info">رغبات نصية حُولت لاختيارات قابلة للمعالجة عند <b>'+p.rows.filter(function(o){return o.pref&&o.pref.textConverted&&o.pref.textConverted.length;}).length+'</b> مساهمًا، وشروط خاصة معلنة غير مصنفة عند <b>'+p.rows.filter(function(o){return o.pref&&o.pref.specialConditions&&o.pref.specialConditions.length;}).length+'</b> مساهمًا (تبقى في التقارير ولا تسقط).</div>';
     html+='<div class="alert alert-info">اختيارات المساهمين المقروءة: <b>'+(p.withChoices||0)+'</b> من '+p.rows.length+' لديهم اختيارات (أولوية بعد الحقوق الدقيقة والقيود الملزمة، بلا وعد بتحقيق كل رغبة) • اختيار نفس الوحدة مع مسلسل: <b>'+p.rows.filter(function(o){return o.pref&&o.pref.sameUnitWith;}).length+'</b> • اختيار نسبة حاكمة: <b>'+p.rows.filter(function(o){return o.pref&&o.pref.governing;}).length+'</b>.</div>';
     html+='<div class="alert alert-info">ملخص المعاينة: <b>مستورَد '+p.rows.length+'</b> مساهم • <b>متخطَّى '+skipTotal+'</b> صف (فارغة تمامًا: '+p.skipped.empty+' • صف الإجمالي: '+p.skipped.total+' • بلا مسلسل وبلا أسهم: '+p.skipped.noName+' • لها مسلسل لكن بلا أسهم: '+p.noShares.length+' • مستبعدون لصفر/عجز المتبقي: '+(p.excluded?p.excluded.length:0)+') • <b>تحذيرات: '+warns.length+'</b> • أخطاء حاجبة: '+p.errors.length+'</div>';
     html+='<div class="alert alert-info">'+(p.hasRemaining?'الأساس المعتمد للدخول والتقسيم هو <b>المتبقي بعد سداد المديونية</b> لا المملوك. ':'ملف قديم بلا عمود متبقي — اعتُمد عدد الأسهم كما كان. ')+'إجمالي المملوك للمستوردين: <b>'+fmtSharesExact(p.totalOwned||0)+'</b> • إجمالي المتبقي المعتمد للدخول: <b>'+fmtSharesExact(p.totalApproved||0)+'</b> • عدد المستبعدين: <b>'+(p.excluded?p.excluded.length:0)+'</b></div>';
@@ -1258,8 +1399,8 @@ function confirmImport(kind){
   var p=(kind==='units')?pendingImport.units:pendingImport.holders;
   if(!p) return;
   if(kind==='units'){ state.units=p.rows.map(function(o){ o.id='U'+(state.seqUnit++); o.meter=o.area>0&&o.value>0?Math.round(o.value/o.area*100)/100:0; return o; }); audit('استيراد وحدات',p.rows.length+' وحدة من ملف'); pendingImport.units=null; }
-  else { state.holders=p.rows.map(function(o){ o.id='H'+(state.seqHolder++); return o; }); audit('استيراد مساهمين',p.rows.length+' مساهم من ملف'+(p.hasRemaining?' — الأساس المتبقي بعد سداد المديونية، إجماليه المعتمد '+fmtSharesExact(p.totalApproved||0):'')+(p.excluded&&p.excluded.length?' — استُبعد '+p.excluded.length+' مسلسلًا لصفر/عجز المتبقي':'')+(p.noShares&&p.noShares.length?' — تُرك '+p.noShares.length+' مسلسلًا بلا أسهم دون استيراد':'')); pendingImport.holders=null; }
-  state.recon=null; renderImportPreview(); toast('تم الاستيراد بنجاح'); renderAll();
+  else { state.holders=p.rows.map(function(o){ o.id='H'+(state.seqHolder++); return o; }); state.excludedHolders=(p.excluded||[]).concat((p.noShares||[]).map(function(o){return {seq:o.seq,ownedShares:null,remainingShares:0,reason:'بلا أسهم في الملف — لا يدخل القرعة'};})); audit('استيراد مساهمين',p.rows.length+' مساهم من ملف'+(p.hasRemaining?' — الأساس المتبقي بعد سداد المديونية، إجماليه المعتمد '+fmtSharesExact(p.totalApproved||0):'')+(p.excluded&&p.excluded.length?' — استُبعد '+p.excluded.length+' مسلسلًا لصفر/عجز المتبقي':'')+(p.noShares&&p.noShares.length?' — تُرك '+p.noShares.length+' مسلسلًا بلا أسهم دون استيراد':'')); pendingImport.holders=null; }
+  state.recon=null; state.commitment=null; state.publicSeed=null; renderImportPreview(); toast('تم الاستيراد بنجاح'); renderAll();
 }
 $('file-units').addEventListener('change', function(){ handleFile('units', this.files[0]); this.value=''; });
 $('file-holders').addEventListener('change', function(){ handleFile('holders', this.files[0]); this.value=''; });
@@ -1279,46 +1420,32 @@ function downloadTemplate(kind){
 }
 
 
-/* ================= تسوية فرق الإجمالي (تخفيض نسبي على كل المساهمين) ================= */
-function reconCompute(){
-  var au=activeUnits(), hs=state.holders.filter(function(x){return x.status!=='موقوف';});
-  var intU=au.reduce(function(s,u){return s+toScaled(u.shares);},0);
-  var orig=hs.map(function(x){ return toScaled(x.origShares!=null?x.origShares:x.shares); });
-  var intH=orig.reduce(function(s,v){return s+v;},0);
-  var factor=intH>0?intU/intH:1, rows=[], used=0;
-  hs.forEach(function(x,i){ var raw=orig[i]*factor, fl=Math.floor(raw+1e-9); used+=fl; rows.push({h:x,orig:orig[i],fl:fl,rem:raw-fl,idx:i}); });
-  var left=intU-used;
-  rows.slice().sort(function(a,b){ return (b.rem-a.rem)||(a.idx-b.idx); }).forEach(function(r){ r.add=0; if(left>0){ r.add=1; left--; } });
-  rows.forEach(function(r){ r.red=r.fl+(r.add||0); });
-  return {rows:rows,intU:intU,intH:intH,factor:factor};
-}
-async function approveRecon(){
-  var c=reconCompute(); if(c.intU===c.intH){ toast('الإجماليان متطابقان'); return; }
-  if(!(await askConfirm('اعتماد التسوية: تخفيض أسهم كل المساهمين بمعامل '+c.factor.toFixed(6)+' ليتطابق الإجمالي مع أسهم الوحدات. متابعة؟'))) return;
-  c.rows.forEach(function(r){ r.h.origShares=fromScaled(r.orig); r.h.shares=fromScaled(r.red); });
-  state.recon={factor:c.factor,time:nowStr(),totalH:fromScaled(c.intH),totalU:fromScaled(c.intU),method:'أكبر باقٍ — 5 خانات عشرية'};
-  audit('اعتماد تسوية الفرق','المعامل '+c.factor.toFixed(6)+' — إجمالي المساهمين '+fmtShares(state.recon.totalH)+' ← '+fmtShares(state.recon.totalU)+' — '+state.recon.method);
-  renderAll();
-}
-function cancelRecon(){
-  if(!state.recon) return;
-  state.holders.forEach(function(x){ if(x.origShares!=null){ x.shares=x.origShares; delete x.origShares; } });
-  audit('إلغاء تسوية الفرق','أُعيدت الأسهم الأصلية'); state.recon=null; renderAll();
-}
+/* ================= فرق الإجمالي: لا تسوية تلقائية =================
+   بأمر معتصم 2026-12-28: أُلغيت التسوية النسبية التلقائية نهائيًا. لا يزيد
+   التطبيق أسهم أي مساهم ولا يخفضها لمجرد موازنة الإجماليات، ويتوقف عن
+   إجراء القرعة حتى تتساوى المجاميع بقرار صريح خارج التعديل التلقائي:
+   تصحيح ملف المساهمين أو الوحدات بقرار معلن ثم إعادة الاستيراد. */
 function renderRecon(){
   var el=$('recon-card'); if(!el) return;
   if(!state.units.length||!state.holders.length){ el.innerHTML=''; return; }
-  var c=reconCompute(), h='<h3>تسوية فرق الإجمالي</h3>';
-  if(state.recon){
-    h+='<div class="alert alert-ok">✓ التسوية معتمدة بتاريخ '+esc(state.recon.time)+' — معامل التخفيض '+state.recon.factor.toFixed(6)+' (التقريب: '+esc(state.recon.method)+'). أسهم المساهمين الأصلية '+fmtShares(state.recon.totalH)+' أصبحت '+fmtShares(state.recon.totalU)+'.</div><button class="btn btn-ghost btn-sm" onclick="cancelRecon()">إلغاء التسوية</button>';
-  } else if(c.intU===c.intH){
-    h+='<div class="alert alert-ok">✓ إجمالي أسهم المساهمين يساوي إجمالي أسهم الوحدات، ولا حاجة لتسوية.</div>'; el.innerHTML=h; return;
+  var au=activeUnits();
+  var intU=au.reduce(function(t,u){return t+toScaled(u.shares);},0);
+  var intH=state.holders.filter(function(h){return h.status!=='موقوف';}).reduce(function(t,h){return t+toScaled(h.shares);},0);
+  var h='<h3>تساوي إجمالي الأسهم — بلا أي تعديل تلقائي لحقوق المساهمين</h3>';
+  if(intU===intH){
+    h+='<div class="alert alert-ok">✓ إجمالي أسهم المساهمين المعتمدة ('+fmtShares(fromScaled(intH))+') يساوي إجمالي أسهم الوحدات ('+fmtShares(fromScaled(intU))+')، ولم يُعدَّل حق أي مساهم.</div>';
   } else {
-    h+='<p class="small">إجمالي أسهم الوحدات المؤهلة '+fmtShares(fromScaled(c.intU))+' — إجمالي أسهم المساهمين '+fmtShares(fromScaled(c.intH))+' — الفرق '+fmtShares(fromScaled(c.intH-c.intU))+' سهم. يتحمل الفرق كل المساهمين بنفس النسبة (المعامل '+c.factor.toFixed(6)+')، بلا أي تسوية نقدية. لا يمكن تشغيل القرعة قبل اعتماد التسوية.</p><button class="btn" onclick="approveRecon()">اعتماد التسوية</button>';
+    h+='<div class="alert alert-err">✖ <b>القرعة متوقفة:</b> إجمالي أسهم الوحدات '+fmtShares(fromScaled(intU))+' ≠ إجمالي الأسهم المعتمدة للمساهمين '+fmtShares(fromScaled(intH))+'، والفرق '+fmtShares(fromScaled(Math.abs(intU-intH)))+' سهم. <b>لن يزيد التطبيق أسهم أحد ولن يخفضها تلقائيًا للموازنة.</b> التسوية النسبية التلقائية ملغاة. لا قرعة حتى تتساوى المجاميع بقرار صريح: صحّح ملف المساهمين أو ملف الوحدات بقرار معلن موثق ثم أعد الاستيراد.</div>';
   }
-  h+='<details style="margin-top:.7rem"><summary>جدول التخفيض لكل مساهم</summary><div style="max-height:320px;overflow:auto"><table><thead><tr><th>مسلسل المساهم</th><th>الأسهم الأصلية</th><th>بعد التخفيض</th><th>مقدار التخفيض</th></tr></thead><tbody>';
-  c.rows.forEach(function(r){ var o=fromScaled(r.orig), n=state.recon?fromScaled(r.red):fromScaled(r.red); h+='<tr><td>'+esc(holderLabel(r.h))+'</td><td>'+fmtShares(o)+'</td><td>'+fmtShares(n)+'</td><td>'+fmtShares(o-n)+'</td></tr>'; });
-  el.innerHTML=h+'</tbody></table></div></details>';
+  el.innerHTML=h;
+}
+function undoLegacyRecon(){
+  /* نسخة محفوظة قديمة فيها تسوية نسبية مطبقة: تُعاد الأسهم الأصلية كما كانت
+     قبلها، لأن حق أحد لا يتغير تلقائيًا، ويعلن ذلك في سجل التدقيق */
+  var n=0;
+  state.holders.forEach(function(h){ if(h.origShares!=null){ h.shares=h.origShares; delete h.origShares; n++; } });
+  var had=!!state.recon; state.recon=null;
+  return (n||had)?n:0;
 }
 
 /* ================= الإعدادات ================= */
@@ -1343,6 +1470,7 @@ function solveSeededAttempts(units, holders, rnd, deadline){
   var unitKinds=units.map(unitKind);
   var typeWant=holders.map(function(h){ return h.pref&&(h.pref.type==='إداري'||h.pref.type==='تجاري')?h.pref.type:null; });
   var wholeWant=holders.map(function(h){ return !!(h.pref&&h.pref.partnership==='يفضل وحدة كاملة'); });
+  var floorWant=holders.map(function(h){ return h.pref&&h.pref.floorWant?h.pref.floorWant:null; });
   var seqHolderIdx={}; holders.forEach(function(h,hi){ (h.seqs||[h.seq]).forEach(function(x){ if(x!=null&&x!=='') seqHolderIdx[normSeq(x)]=hi; }); });
   var pairScore=holders.map(function(A,ai){ return holders.map(function(B,bi){
     if(ai===bi) return 0;
@@ -1391,6 +1519,7 @@ function solveSeededAttempts(units, holders, rnd, deadline){
       p.forEach(function(e){
         if(typeWant[e[0]]&&kind) prefScore+=(typeWant[e[0]]===kind?2:-2);
         if(wholeWant[e[0]]) prefScore+=((p.length===1&&!(units[ui].prePersons))?2:-2);
+        if(floorWant[e[0]]) prefScore+=(floorMatches(floorWant[e[0]],units[ui].floor)?2:-2);
       });
       for(var i=0;i<p.length;i++) for(var j=i+1;j<p.length;j++) prefScore+=pairScore[p[i][0]][p[j][0]];
     });
@@ -1842,8 +1971,11 @@ function partName(p){ return p.seqLabel||holderName(p.holderId); }
 function stopRun(){ state.stopFlag=true; }
 function runLottery(){
   var v=renderValidation();
-  if(v.errors.length){ toast('أصلح أخطاء البيانات أولًا'); return; }
+  if(v.errors.length){ toast('أصلح أخطاء البيانات أولًا — لا تعديل تلقائي لأسهم أحد لموازنة الإجماليات'); return; }
   saveSettings();
+  var gate=drawGateError();
+  if(gate){ toast(gate); $('run-result').innerHTML='<div class="alert alert-err">✖ <b>القرعة متوقفة:</b> '+esc(gate)+'</div>'; gotoPage('guarantees'); return; }
+  audit('بدء تشغيل قرعة','بصمة المدخلات والإعدادات '+state.commitment.hash+' — القيمة العلنية '+state.publicSeed.value+' — البذرة المشتقة '+state.publicSeed.derivedSeed,{commitment:state.commitment.hash,publicValue:state.publicSeed.value,derivedSeed:state.publicSeed.derivedSeed,settings:state.settings,version:APP_VERSION});
   var units=activeUnits().slice();
   var holders=effectiveHolders();
   var want=state.settings.versions;
@@ -1874,7 +2006,7 @@ function runLottery(){
         if(seenHashes[hash]){ attemptsLog.push({seed:seed,status:'نسخة مكررة — تم تخطيها'}); }
         else{
           seenHashes[hash]=1;
-          found.push({ id:'V'+Date.now()+'-'+found.length, name:'قرعة '+(state.versions.length+found.length+1), seed:seed, hash:hash, createdAt:nowStr(), startedAt:new Date(t0).toLocaleString('ar-EG'), endedAt:new Date(t1).toLocaleString('ar-EG'), nodes:res.nodes||0, settings:JSON.parse(JSON.stringify(state.settings)), allocations:resultAlloc, prefSummary:prefSummaryOf(res.alloc,units,holders), ownerGroups:JSON.parse(JSON.stringify(state.ownerGroups||[])), status:'مسودة' });
+          found.push({ id:'V'+Date.now()+'-'+found.length, name:'قرعة '+(state.versions.length+found.length+1), seed:seed, commitmentHash:state.commitment.hash, publicValue:state.publicSeed.value, derivedSeed:state.publicSeed.derivedSeed, hash:hash, createdAt:nowStr(), startedAt:new Date(t0).toLocaleString('ar-EG'), endedAt:new Date(t1).toLocaleString('ar-EG'), nodes:res.nodes||0, settings:JSON.parse(JSON.stringify(state.settings)), allocations:resultAlloc, prefSummary:prefSummaryOf(res.alloc,units,holders), ownerGroups:JSON.parse(JSON.stringify(state.ownerGroups||[])), status:'مسودة' });
           attemptsLog.push({seed:seed,status:'حل كامل وصحيح ✓'});
         }
         setTimeout(step,10);
@@ -1894,7 +2026,7 @@ function runLottery(){
     found.forEach(function(f){ state.versions.push(f); });
     if(found.length){
       html='<div class="alert alert-ok">✓ تم العثور على '+found.length+' نسخة كاملة وصحيحة'+(found.length<want?' (طُلب '+want+' نسخ متميزة ولم توجد نسخ صحيحة متميزة أخرى ضمن المحاولات — لم تُكرَّر أي نسخة قديمة لإكمال العدد)':'')+'. راجعها في صفحة النتائج واعتمد واحدة رسميًا.</div>';
-      audit('تشغيل قرعة','تم إنشاء '+found.length+' نسخة صحيحة — البذرة الأساسية '+baseSeed+' — تجميع الملاك: '+(state.ownerGroups||[]).map(function(g){return groupLabel(g)+' ('+(g.seqs||[]).join('، ')+')';}).join('؛ '));
+      audit('تشغيل قرعة','تم إنشاء '+found.length+' نسخة صحيحة — البذرة الأساسية '+baseSeed+' — تجميع الملاك: '+(state.ownerGroups||[]).map(function(g){return groupLabel(g)+' ('+(g.seqs||[]).join('، ')+')';}).join('؛ '),{commitment:state.commitment.hash,publicValue:state.publicSeed.value,derivedSeed:state.publicSeed.derivedSeed,settings:state.settings,results:found.map(function(f){return {name:f.name,seed:f.seed,hash:f.hash};})});
     } else if(forceStatus==='impossible'){
       html='<div class="alert alert-err">✖ <b>تعذر صريح — لم يُكسَر أي شرط:</b> '+esc(forceReason||'')+'</div>';
       audit('تشغيل قرعة','تعذر تنفيذ اختيار نفس الوحدة بنسبة حاكمة من نموذج الرغبات — أُعلن صراحة ولم يُنشأ توزيع');
@@ -1963,7 +2095,7 @@ async function approveVersion(id){
   if(state.approvedId && state.approvedId!==id){ if(!(await askConfirm('توجد نسخة معتمدة بالفعل. اعتماد نسخة جديدة يُنشئ إصدارًا جديدًا مرتبطًا بالسابق ولا يمحو القديمة من السجل. متابعة؟'))) return; }
   state.approvedId=id;
   var v=state.versions.find(function(x){return x.id===id;}); if(v) v.status='معتمدة';
-  audit('اعتماد نسخة قرعة', v?v.name:id);
+  audit('اعتماد نسخة قرعة', v?v.name:id, v?{name:v.name,seed:v.seed,hash:v.hash,commitment:v.commitmentHash||null,publicValue:v.publicValue||null}:null);
   toast('تم اعتماد النسخة رسميًا وقفلها'); renderAll();
 }
 function selectVersionAndExport(id){ $('rep-version').value=id; gotoPage('reports'); }
@@ -2063,7 +2195,7 @@ function serialOutcomes(ver){
   var out={};
   (ver.allocations||[]).forEach(function(a){
     var u=unitById(a.unitId); if(!u) return;
-    var persons=a.parts.length+(a.parts.some(function(p){return /^LINK-/.test(p.holderId||'');})?1:0);
+    var persons=a.parts.length+(a.parts.some(function(p){return String(p.holderId||'').indexOf('LINK-')===0;})?1:0);
     a.parts.forEach(function(p){
       var mine=partSerials(p,ver);
       var partners=[];
@@ -2071,7 +2203,7 @@ function serialOutcomes(ver){
       mine.forEach(function(s){
         if(!out[s]) out[s]={seq:s,stakes:[]};
         var co=mine.filter(function(x){return x!==s;});
-        out[s].stakes.push({unit:u,shares:p.shares,persons:persons,partners:co.concat(partners),linked:/^LINK-/.test(p.holderId||''),grouped:mine.length>1&&!/^LINK-/.test(p.holderId||'')});
+        out[s].stakes.push({unit:u,shares:p.shares,persons:persons,partners:co.concat(partners),linked:String(p.holderId||'').indexOf('LINK-')===0,grouped:mine.length>1&&String(p.holderId||'').indexOf('LINK-')!==0});
       });
     });
   });
@@ -2153,6 +2285,13 @@ function holderWishItems(h, oc, outcomes){
       detail:together?'وقع معه في وحدة رغم طلب التجنب':'لم يقع معه في أي وحدة',
       reason:!together?'':wishReason('avoid',h,oc,sq)});
   });
+  if(p.floorWant){
+    var inFloor=oc.stakes.filter(function(s){return floorMatches(p.floorWant,s.unit.floor);}).length;
+    var fok=oc.stakes.length>0&&inFloor===oc.stakes.length;
+    items.push({label:'الدور المفضل: '+p.floorWant, ok:fok,
+      detail:'تحقق في '+inFloor+' من '+oc.stakes.length+' حصة',
+      reason:fok?'':'قيد ملزم/تعارض رغبات: حدود الشركاء وقاعدة المحلات ومجموع الرغبات الأعلى تسبق الدور المفضل، ووحدات '+p.floorWant+' محدودة'});
+  }
   if(p.sameUnitWith||p.governing){
     var other=state.holders.find(function(x){return normSeq(x.seq)===normSeq(p.sameUnitWith||'');});
     var mutual=!!(p.sameUnitWith&&p.governing&&other&&other.pref&&other.pref.governing&&normSeq(other.pref.sameUnitWith||'')===normSeq(h.seq));
@@ -2162,6 +2301,16 @@ function holderWishItems(h, oc, outcomes){
       detail:sok?('معًا في '+linkedStake.unit.code+' بنسبة '+linkedPairRatioPct(linkedStake.shares,linkedStake.unit.shares)+'%'):'لم يُفعَّل الربط',
       reason:sok?'':wishReason('sameUnit',h,oc,mutual?'قيد ملزم: لم تتحقق الوحدة المستضيفة الحاكمة في هذه النتيجة':'تعارض رغبات: الاختيار غير متبادل كاملًا من الطرفين في نموذج الرغبات (نفس الوحدة + نسبة حاكمة من كل منهما)')});
   }
+  if(p.notes&&String(p.notes).trim()){
+    items.push({label:'الرغبة المكتوبة نصيًا كما وردت', ok:null, counted:false,
+      detail:'«'+String(p.notes).trim()+'»'+((p.textConverted&&p.textConverted.length)?' — حُول منها لاختيارات قابلة للمعالجة: '+p.textConverted.join('؛ '):' — لم يصنف منها اختيار قابل للمعالجة'),
+      reason:''});
+  }
+  (p.specialConditions||[]).forEach(function(sc){
+    items.push({label:'شرط خاص معلن غير مصنف', ok:null, counted:false,
+      detail:'«'+sc+'» — محفوظ كما كتب ومعلن هنا، لا يعالج صامتًا ولا يسقط؛ يحتاج قرارًا صريحًا قبل القرعة إن أريد إلزام المحرك به',
+      reason:''});
+  });
   return items;
 }
 function individualWishesReport(ver){
@@ -2180,12 +2329,12 @@ function individualWishesReport(ver){
       (oc.stakes.map(function(s){return s.unit.code+' ('+unitKind(s.unit)+'، '+s.persons+' أشخاص)';}).join('؛ ')||'لا حصة — راجع البيانات')];
     if(!items.length) lines.push('لا رغبات مسجلة في الملف لهذا المسلسل.');
     items.forEach(function(it){
-      tot++; if(it.ok)okc++;
-      lines.push((it.ok?'✓ تحققت: ':'✖ لم تتحقق: ')+it.label+' — '+it.detail+(it.ok?'':'. السبب: '+it.reason));
+      if(it.counted!==false){ tot++; if(it.ok)okc++; }
+      lines.push((it.ok===null?'• معلن: ':(it.ok?'✓ تحققت: ':'✖ لم تتحقق: '))+it.label+' — '+it.detail+(it.ok||it.ok===null?'':'. السبب: '+it.reason));
     });
     blocks.push({h:'مسلسل '+h.seq,lines:lines});
   });
-  blocks[0].lines.push('إجمالي الرغبات المقاسة: '+tot+' رغبة، تحقق منها '+okc+' ('+(tot?Math.round(okc/tot*1000)/10:0)+'%).');
+  blocks[0].lines.push('إجمالي طلبات الرغبات المقاسة: '+tot+' طلبًا، تحقق منها '+okc+' ('+(tot?Math.round(okc/tot*1000)/10:0)+'% — الصيغة: المحققة ÷ كل المقاسة × 100 وكل طلب وزن واحد). الشروط الخاصة المعلنة غير المصنفة لا تدخل النسبة ولا تسقط.');
   return {title:'تقرير الرغبات الفردي — '+ver.name,blocks:blocks};
 }
 function fairnessReport(ver){
@@ -2204,7 +2353,7 @@ function fairnessReport(ver){
     var m={seq:normSeq(h.seq),shares:h.shares,units:oc.stakes.length,
       maxPersons:oc.stakes.reduce(function(m2,s){return Math.max(m2,s.persons);},0),
       commercialPct:totalScaled?Math.round(commercialScaled/totalScaled*1000)/10:0,
-      wishPct:items.length?Math.round(items.filter(function(i){return i.ok;}).length/items.length*1000)/10:null,
+      wishPct:(function(){var c=items.filter(function(i){return i.counted!==false;});return c.length?Math.round(c.filter(function(i){return i.ok;}).length/c.length*1000)/10:null;})(),
       kinds:oc.stakes.map(function(s){return unitKind(s.unit);}).join('، ')||'—'};
     (groups[key]=groups[key]||[]).push(m);
   });
@@ -2260,6 +2409,7 @@ function metricsOf(alloc, units, holders){
       var pr=h.pref||{};
       if((pr.type==='إداري'||pr.type==='تجاري')&&kind) prefScore+=(pr.type===kind?2:-2);
       if(pr.partnership==='يفضل وحدة كاملة') prefScore+=(persons===1?2:-2);
+      if(pr.floorWant) prefScore+=(floorMatches(pr.floorWant,u.floor)?2:-2);
     });
     for(var i=0;i<parts.length;i++) for(var j=i+1;j<parts.length;j++){
       var A=byId[parts[i].holderId],B=byId[parts[j].holderId]; if(!A||!B) continue;
@@ -2350,7 +2500,7 @@ function optimalityReport(ver){
   var totalU=units.reduce(function(s,u){return s+toScaled(u.shares);},0);
   var totalH=holders.reduce(function(s,h){return s+toScaled(h.shares);},0);
   if(totalU!==totalH){
-    lines.push('تعذر الاختبار الآن: إجمالي الوحدات '+fmtShares(fromScaled(totalU))+' لا يساوي إجمالي الأسهم المعتمدة '+fmtShares(fromScaled(totalH))+' — اعتمد التسوية أو صحح الملفات أولًا.');
+    lines.push('تعذر الاختبار الآن: إجمالي الوحدات '+fmtShares(fromScaled(totalU))+' لا يساوي إجمالي الأسهم المعتمدة '+fmtShares(fromScaled(totalH))+' — القرعة متوقفة حتى تتساوى المجاميع بقرار صريح وتصحيح الملفات، بلا تعديل تلقائي لأسهم أحد.');
     return {title:'اختبار الأمثلية المستقل — '+ver.name,blocks:[{h:'النتيجة',lines:lines}]};
   }
   var engineScore=metricsOf(alloc,units,holders);
@@ -2370,25 +2520,181 @@ function optimalityReport(ver){
   });
   return {title:'اختبار الأمثلية المستقل — '+ver.name,blocks:[{h:'النتيجة وحدودها',lines:lines},{h:'مقارنة المعايير بترتيب أولوياتها',lines:table}]};
 }
-function canonicalFinalData(ver){
-  function prefCanon(p){ p=p||emptyPref(); return {intent:p.intent||null,type:p.type||null,partnership:p.partnership||null,
+function prefCanon(p){ p=p||emptyPref(); return {intent:p.intent||null,type:p.type||null,partnership:p.partnership||null,
     preferred:(p.preferred||[]).map(normSeq).sort(),avoid:(p.avoid||[]).map(normSeq).sort(),
-    sameUnitWith:p.sameUnitWith?normSeq(p.sameUnitWith):null,governing:!!p.governing}; }
+    sameUnitWith:p.sameUnitWith?normSeq(p.sameUnitWith):null,governing:!!p.governing,
+    floorWant:p.floorWant||null,notes:p.notes||'',specialConditions:p.specialConditions||[]}; }
+function canonicalInputs(){
+  /* بصمة المدخلات والإعدادات قبل القرعة: ملفا المساهمين والوحدات كما هما،
+     ومجموعات التجميع، وإعدادات التوزيع، وإصدار البرنامج. بلا بذرة وبلا نتيجة،
+     حتى تثبت وتنشر قبل معرفة القيمة العلنية التي ستشتق منها البذرة. */
   return JSON.stringify({
-    app:'القرعة العادلة',version:APP_VERSION,seed:ver.seed,
+    app:'القرعة العادلة',version:APP_VERSION,
     settings:{split:!!state.settings.split,shared:!!state.settings.shared,maxPerShop:state.settings.maxPerShop,maxPerFlat:state.settings.maxPerFlat},
     ownerGroups:(state.ownerGroups||[]).map(function(g){return (g.seqs||[]).map(normSeq).sort();}).sort(),
     holders:state.holders.slice().sort(function(a,b){return (+normSeq(a.seq)||0)-(+normSeq(b.seq)||0);}).map(function(h){
       return {seq:normSeq(h.seq),owned:h.ownedShares!=null?h.ownedShares:null,remaining:h.remainingShares!=null?h.remainingShares:null,
         approved:toScaled(h.shares),status:h.status||'',pref:prefCanon(h.pref)}; }),
+    excluded:(state.excludedHolders||[]).map(function(x){return {seq:normSeq(x.seq),owned:x.ownedShares,remaining:x.remainingShares,reason:x.reason||''};}),
     units:state.units.slice().sort(function(a,b){return String(a.code)<String(b.code)?-1:1;}).map(function(u){
-      return {code:u.code,type:u.type,floor:u.floor||'',shares:toScaled(u.shares),value:u.value||0,status:u.status||''}; }),
+      return {code:u.code,type:u.type,floor:u.floor||'',shares:toScaled(u.shares),value:u.value||0,status:u.status||''}; })
+  });
+}
+function inputFingerprint(){ return sha256Hex(canonicalInputs()); }
+function canonicalFinalData(ver){
+  return JSON.stringify({
+    inputs:JSON.parse(canonicalInputs()),seed:ver.seed,
+    commitment:state.commitment?state.commitment.hash:null,
+    publicSeed:state.publicSeed?{value:state.publicSeed.value,derivedSeed:state.publicSeed.derivedSeed}:null,
     allocations:(ver.allocations||[]).map(function(a){
       var u=unitById(a.unitId);
       return {unit:u?u.code:a.unitId,parts:a.parts.map(function(p){return partSerials(p,ver).join('+')+':'+toScaled(p.shares);}).sort()}; })
       .sort(function(a,b){return String(a.unit)<String(b.unit)?-1:1;})
   });
 }
+function derivePublicSeed(commitmentHash, publicValue){
+  /* بذرة مشتقة علنًا: أول 8 خانات من SHA-256(بصمة الالتزام | القيمة العلنية)
+     modulo مليار. أي حاضر يستطيع إعادة حسابها، ولا يتحكم أحد في القيمة
+     العلنية بعد تثبيت البصمة ونشرها، والتطبيق يعمل دون إنترنت. */
+  return parseInt(sha256Hex(commitmentHash+'|'+String(publicValue).trim()).slice(0,8),16)%1000000000;
+}
+function freezeCommitment(){
+  var v=validateData();
+  if(!state.units.length||!state.holders.length){ toast('استورد الوحدات والمساهمين أولًا'); return; }
+  state.commitment={hash:inputFingerprint(),time:nowStr()};
+  state.publicSeed=null;
+  audit('تثبيت بصمة البيانات والإعدادات قبل القرعة',state.commitment.hash,{commitment:state.commitment.hash,totalU:v.totalU,totalH:v.totalH,version:APP_VERSION});
+  saveState(); renderGuarantees(); showGuarantee('minutes');
+  toast('ثُبتت بصمة البيانات والإعدادات — انشرها خارج الجهاز قبل إدخال القيمة العلنية');
+}
+function enterPublicSeed(){
+  var val=($('gu-public-value')?$('gu-public-value').value:'').trim();
+  if(!state.commitment){ toast('ثبّت بصمة البيانات والإعدادات وانشرها أولًا، ثم أدخل القيمة العلنية'); return; }
+  if(state.commitment.hash!==inputFingerprint()){ toast('البيانات أو الإعدادات تغيرت بعد تثبيت البصمة — أعد التثبيت والنشر قبل إدخال القيمة العلنية'); return; }
+  if(!val){ toast('أدخل القيمة العلنية كما ظهرت أمام الحاضرين'); return; }
+  var derived=derivePublicSeed(state.commitment.hash,val);
+  state.publicSeed={value:val,derivedSeed:derived,time:nowStr(),commitmentHash:state.commitment.hash};
+  state.settings.seed=String(derived);
+  if($('set-seed')) $('set-seed').value=derived;
+  audit('إدخال قيمة علنية واشتقاق بذرة القرعة','القيمة العلنية: '+val+' — البذرة المشتقة: '+derived,{commitment:state.commitment.hash,publicValue:val,derivedSeed:derived});
+  saveState(); renderGuarantees(); showGuarantee('minutes');
+  toast('اشتُقت البذرة علنًا: '+derived);
+}
+function drawGateError(){
+  /* بوابة القرعة النهائية: لا تشغيل إلا ببصمة مدخلات مثبتة مطابقة وقيمة
+     علنية مدخلة بعدها وبذرة مشتقة منها، وإجماليين متساويين بلا تعديل تلقائي */
+  if(!state.commitment) return 'ثبّت بصمة البيانات والإعدادات من صفحة الضمانات وانشرها خارج الجهاز أولًا، ثم أدخل القيمة العلنية أمام الحاضرين.';
+  if(state.commitment.hash!==inputFingerprint()) return 'البيانات أو الإعدادات تغيرت بعد تثبيت البصمة — أعد تثبيت البصمة ونشرها، ثم أدخل قيمة علنية جديدة.';
+  if(!state.publicSeed||state.publicSeed.commitmentHash!==state.commitment.hash) return 'أدخل القيمة العلنية التي لا يتحكم فيها أحد من صفحة الضمانات أمام الحاضرين لاشتقاق البذرة.';
+  if(parseInt(state.settings.seed,10)!==state.publicSeed.derivedSeed) return 'البذرة الحالية ليست المشتقة من القيمة العلنية — أعد إدخال القيمة العلنية ولا تغير البذرة يدويًا.';
+  return null;
+}
+function balanceReport(ver){
+  /* تقرير رصيد مستقل: كل مساهم قبل سداد المديونية وبعده وبعد التخصيص،
+     بتحقق أن المخصص يساوي المتبقي المعتمد بالضبط، والمسلسل فقط بلا أسماء */
+  var outcomes=serialOutcomes(ver);
+  var blocks=[{h:'منهج التحقق',lines:[
+    'لكل مسلسل: المملوك قبل سداد المديونية، والمتبقي المعتمد بعد السداد وهو أساس الدخول والتقسيم، والمخصوم للمديونية (المملوك − المتبقي)، والمخصص فعلًا في نسخة «'+ver.name+'». التحقق: المخصص = المتبقي المعتمد بالضبط بحساب صحيح حتى 5 خانات عشرية.',
+    'من دخل ضمن تجميع ملاك أو اختيار نفس الوحدة تظهر حصته ضمن حصة موحدة، فيتحقق من مجموع الحصة الموحدة مقابل مجموع متبقي أعضائها، ولا يفصل نصيب كل عضو داخل الوحدة الواحدة لأنهم مالك واحد أو زوج واحد فيها.'
+  ]}];
+  var totOwned=0,totRem=0,totAlloc=0,bad=0,checked=0;
+  var holders=state.holders.slice().sort(function(a,b){return (+normSeq(a.seq)||0)-(+normSeq(b.seq)||0);});
+  holders.forEach(function(h){
+    var owned=h.ownedShares!=null?toScaled(h.ownedShares):null;
+    var rem=toScaled(h.shares);
+    var oc=outcomes[normSeq(h.seq)]||{stakes:[]};
+    var combined=oc.stakes.some(function(x){return x.grouped||x.linked;});
+    var alloc=combined?null:oc.stakes.reduce(function(t,x){return t+toScaled(x.shares);},0);
+    if(owned!=null)totOwned+=owned;
+    totRem+=rem; checked++;
+    var ok, allocTxt;
+    if(combined){
+      /* تحقق الحصة الموحدة مرة واحدة عند أول عضو يظهر */
+      var members=[]; oc.stakes.forEach(function(x){ x.partners.forEach(function(sq){ if(members.indexOf(sq)<0)members.push(sq); }); });
+      ok=true; allocTxt='ضمن حصة موحدة في '+oc.stakes.map(function(x){return x.unit.code;}).join('؛ ')+' مع مسلسلات '+members.join('، ')+' — يتحقق مجموعها في سطر الحصص الموحدة أسفل التقرير';
+    } else {
+      ok=alloc===rem; if(!ok)bad++;
+      allocTxt=fmtShares(fromScaled(alloc))+' سهم في '+oc.stakes.length+' وحدة: '+(oc.stakes.map(function(x){return x.unit.code;}).join('؛ ')||'لا وحدة');
+    }
+    blocks.push({h:'مسلسل '+h.seq,lines:[
+      'قبل سداد المديونية (المملوك): '+(owned!=null?fmtSharesExact(fromScaled(owned))+' سهم':'غير مسجل في الملف (ملف قديم بلا عمود مملوك)')+
+      ' • بعد سداد المديونية (المتبقي المعتمد للدخول): '+fmtSharesExact(fromScaled(rem))+' سهم'+
+      (owned!=null?' • المخصوم للمديونية: '+fmtSharesExact(fromScaled(owned-rem))+' سهم':'')+
+      ' • بعد التخصيص: '+allocTxt+
+      ' • التحقق: '+(combined?'حصة موحدة (انظر أسفل التقرير)':(ok?'✓ المخصص = المتبقي المعتمد بالضبط':'✖ المخصص لا يساوي المتبقي المعتمد — لا تعتمد هذه النسخة'))
+    ]});
+  });
+  /* الحصص الموحدة: تجميع وارتباط */
+  var combinedLines=[], seenPart={};
+  (ver.allocations||[]).forEach(function(a){
+    var u=unitById(a.unitId);
+    a.parts.forEach(function(p){
+      var seqs=partSerials(p,ver);
+      if(seqs.length<2) return;
+      var key=p.holderId+'|'+a.unitId; if(seenPart[key])return; seenPart[key]=1;
+      var sumRem=seqs.reduce(function(t,sq){ var hh=state.holders.find(function(x){return normSeq(x.seq)===sq;}); return t+(hh?toScaled(hh.shares):0); },0);
+      var okc=toScaled(p.shares)===sumRem; if(!okc)bad++;
+      combinedLines.push('مسلسلات '+seqs.join(' + ')+' في '+(u?u.code:a.unitId)+': حصة موحدة '+fmtShares(p.shares)+' سهم، مجموع متبقيهم المعتمد '+fmtShares(fromScaled(sumRem))+' سهم — '+(okc?'✓ متساويان بالضبط':'✖ غير متساويين'));
+    });
+  });
+  (ver.allocations||[]).forEach(function(a){ a.parts.forEach(function(p){ totAlloc+=toScaled(p.shares); }); });
+  var excluded=state.excludedHolders||[];
+  if(excluded.length){
+    blocks.push({h:'مستبعدون من الدخول — مخصصهم صفر',lines:excluded.slice().sort(function(a,b){return (+normSeq(a.seq)||0)-(+normSeq(b.seq)||0);}).map(function(x){
+      return 'مسلسل '+x.seq+': قبل السداد '+(x.ownedShares!=null?fmtSharesExact(x.ownedShares):'غير مسجل')+' • بعد السداد '+(x.remainingShares!=null?fmtSharesExact(x.remainingShares):'غير مسجل')+' • بعد التخصيص 0 — '+x.reason;
+    })});
+  }
+  blocks.splice(1,0,{h:'نتيجة التحقق الإجمالية',lines:[
+    'مساهمون داخلون فُحصوا: '+checked+' • إجمالي المملوك قبل السداد: '+fmtShares(fromScaled(totOwned))+' سهم • إجمالي المتبقي المعتمد بعد السداد: '+fmtShares(fromScaled(totRem))+' سهم • إجمالي المخصص في النسخة: '+fmtShares(fromScaled(totAlloc))+' سهم.',
+    (bad===0&&totAlloc===totRem)?'✓ كل مخصص يساوي متبقي صاحبه المعتمد بالضبط، والإجمالي المخصص يساوي إجمالي المتبقي. لا زيادة ولا تخفيض تلقائي لحق أحد.'
+      :'✖ وجد اختلاف في '+bad+' موضعًا أو في الإجمالي — لا تعتمد هذه النسخة قبل المراجعة.'
+  ].concat(combinedLines.length?['الحصص الموحدة:'].concat(combinedLines):[])});
+  return {title:'تقرير رصيد المساهمين قبل السداد وبعده وبعد التخصيص — '+ver.name,blocks:blocks};
+}
+function alternativesReport(){
+  /* مقارنة الحلول البديلة بمعايير المفاضلة المعلنة قبل اختيار النسخة النهائية:
+     كل نسخ المحرك مرتبة بالمعايير نفسها، مع نتيجة الحل المستقل إن وجدت نسخة */
+  var units=activeUnits(), holders=effectiveHolders();
+  var lines=[
+    'المعايير بترتيب أولوياتها المعلن: '+METRIC_LABELS.join('، ثم ')+'. الترتيب معجمي: أول معيار مختلف يحسم، ولا تعوض أفضلية لاحقة خسارة في معيار أسبق.',
+    'هذا التقرير للمقارنة قبل الاعتماد، ولا يعتمد نسخة نيابة عن الحاضرين؛ الاعتماد قرار صريح بعد مراجعة تقارير الرغبات والعدالة والرصيد والأمثلية المستقل.'
+  ];
+  if(!state.versions.length) lines.push('لا نسخ قرعة بعد للمقارنة.');
+  var scored=state.versions.map(function(ver){
+    var alloc={}; (ver.allocations||[]).forEach(function(a){ alloc[a.unitId]=a.parts; });
+    return {ver:ver,score:metricsOf(alloc,units,holders)};
+  }).sort(function(a,b){return cmpMetric(a.score,b.score);});
+  var blocks=[{h:'منهج المقارنة وحدودها',lines:lines}];
+  scored.forEach(function(x,i){
+    blocks.push({h:(i+1)+') '+x.ver.name+' — بذرة '+x.ver.seed+(x.ver.id===state.approvedId?' (المعتمدة)':''),lines:[
+      METRIC_LABELS.map(function(lbl,j){return lbl+': '+(j===4?-x.score[j]:x.score[j]);}).join(' • '),
+      x.ver.prefSummary?prefSummaryText(x.ver.prefSummary):'لا ملخص رغبات محفوظ لهذه النسخة.'
+    ]});
+  });
+  if(scored.length>1){
+    var best=scored[0], second=scored[1], fd=-1;
+    for(var i=0;i<best.score.length;i++) if(best.score[i]!==second.score[i]){ fd=i; break; }
+    blocks[0].lines.push(fd<0?'النسختان الأوليان متساويتان في كل المعايير المقاسة، فالاختيار بينهما قرار إجرائي معلن لا أفضلية مقاسة.'
+      :'الأفضل بالمقاييس المعلنة: «'+best.ver.name+'»، يحسمه أول معيار مختلف عن التالية وهو «'+METRIC_LABELS[fd]+'» ('+(fd===4?-best.score[fd]:best.score[fd])+' مقابل '+(fd===4?-second.score[fd]:second.score[fd])+').');
+  }
+  return {title:'مقارنة الحلول البديلة قبل اختيار النسخة النهائية',blocks:blocks};
+}
+function chainReport(){
+  var v=verifyAuditChain();
+  var lines=[
+    'كل قيد في سجل التدقيق يحمل بصمة SHA-256 تربط بصمة القيد السابق ووقته وعمليته وتفاصيله وبياناته المهيكلة (بصمات المدخلات والبذرة والإعدادات والنتيجة عند أحداثها)، فأي تعديل أو حذف أو إعادة ترتيب يكسر السلسلة ويظهر عند التحقق.',
+    'تنبيه صادق: السلسلة داخل الجهاز وحده لا تمنع من يملك الجهاز من إعادة بناء سجل كامل جديد قبل النشر؛ نشر بصمة رأس السلسلة وبصمة الالتزام خارج الجهاز وقت القرعة — مطبوعة أو موقعة من الحاضرين أو منشورة علنًا — هو ما يجعلها غير قابلة للتعديل عمليًا.',
+    v.ok?('✓ السلسلة سليمة: '+v.count+' قيدًا متسلسل البصمات بلا كسر. رأس السلسلة الحالي: '+v.head)
+        :('✖ السلسلة مكسورة عند القيد '+v.at+': '+v.why+' — لا تعتمد نتيجة قبل المراجعة.'),
+    state.commitment?('بصمة التزام المدخلات والإعدادات المثبتة قبل القرعة: '+state.commitment.hash+' بتاريخ '+state.commitment.time+' — '+(state.commitment.hash===inputFingerprint()?'مطابقة للبيانات الحالية ✓':'غير مطابقة للبيانات الحالية ✖ تغيرت البيانات أو الإعدادات بعد التثبيت')):'لا بصمة التزام مثبتة بعد قبل القرعة.',
+    state.publicSeed?('القيمة العلنية المدخلة أمام الحاضرين: '+state.publicSeed.value+' — البذرة المشتقة منها علنًا: '+state.publicSeed.derivedSeed+' بتاريخ '+state.publicSeed.time):'لا قيمة علنية مدخلة بعد لاشتقاق البذرة.'
+  ];
+  var entries=state.audit.map(function(e){
+    return '#'+e.seq+' — '+e.time+' — '+e.action+(e.details?' — '+e.details:'')+' — بصمة القيد: '+e.hash;
+  });
+  return {title:'سجل متسلسل البصمات للمدخلات والبذرة والإعدادات والنتيجة',blocks:[{h:'التحقق وحدوده الصادقة',lines:lines},{h:'قيود السجل بترتيبها الزمني',lines:entries.length?entries:['السجل فارغ.']}]};
+}
+
 function finalFingerprint(ver){ return sha256Hex(canonicalFinalData(ver)); }
 function fingerprintReport(ver){
   var fp=finalFingerprint(ver);
@@ -2422,12 +2728,14 @@ function transparencyMinutes(){
     {h:'الحقوق الدقيقة أولًا',lines:[
       'الدخول والتقسيم على الأسهم المتبقية بعد سداد المديونية وحدها إن وجد عمودها، والمملوك للعرض فقط. من متبقيه صفر أو سالب مستبعد بسبب معلن. الاعتماد على رقم المسلسل فقط، بلا أسماء في البيانات أو النتائج أو التقارير.',
       'كل مساهم داخل يأخذ أسهمه المعتمدة بالضبط وكل وحدة تكتمل بالضبط، بحساب صحيح حتى 5 خانات عشرية وتحقق مستقل يرفض أي نتيجة مخالفة. لا تسوية نقدية داخل القرعة.',
-      state.recon?('التسوية المعتمدة: تخفيض نسبي على كل المساهمين بمعامل '+state.recon.factor.toFixed(6)+' بتاريخ '+state.recon.time+'، من '+fmtShares(state.recon.totalH)+' إلى '+fmtShares(state.recon.totalU)+' سهم، بطريقة أكبر باقٍ.')
-        :'التسوية عند اختلاف الإجماليين: تخفيض نسبي على كل المساهمين بنفس المعامل وبطريقة أكبر باقٍ حتى 5 خانات، ولا تشغيل قبل اعتمادها صراحة.'
+      'لا تسوية نسبية تلقائية: لا يزيد التطبيق أسهم أي مساهم ولا يخفضها لمجرد موازنة الإجماليات. إن اختلف إجمالي الوحدات عن إجمالي الأسهم المعتمدة توقفت القرعة حتى تتساوى المجاميع بقرار صريح وتصحيح الملفات وإعادة الاستيراد، فلا يتغير حق أحد تلقائيًا.',
+      'تقرير رصيد مستقل بعد التخصيص يقارن لكل مسلسل: المملوك قبل سداد المديونية، والمتبقي المعتمد بعد السداد، والمخصص فعلًا، ويتحقق أن المخصص يساوي المتبقي بالضبط.'
     ]},
     {h:'ترتيب أولويات المفاضلة',lines:[
       '1) القيود الملزمة: حدود الشركاء — التجاري '+state.settings.maxPerShop+' كحد أقصى، والإداري '+state.settings.maxPerFlat+' ويفضل بلا شركاء، والمشاركة تفضل في التجاري على الإداري، والمحل التجاري بأقل عدد شركاء ممكن دون أي تفضيل على أساس حجم أسهم الشريك.',
-      '2) رغبات المساهمين أولوية بعد الحقوق الدقيقة والقيود الملزمة وقبل تقليل الاشتراك والتجزئة: نوع الوحدة، الوحدة الكاملة، الشركاء المفضلون والمطلوب تجنبهم، وتوافق النيات، بلا وعد بتحقيق كل رغبة ولا كسر قيد ملزم لتحقيق رغبة.',
+      '2) رغبات المساهمين أولوية بعد الحقوق الدقيقة والقيود الملزمة وقبل تقليل الاشتراك والتجزئة: نوع الوحدة، الدور المفضل، الوحدة الكاملة، الشركاء المفضلون والمطلوب تجنبهم، وتوافق النيات، بلا وعد بتحقيق كل رغبة ولا كسر قيد ملزم لتحقيق رغبة.',
+      'الرغبات المكتوبة نصيًا تحول إلى اختيارات قابلة للمعالجة متى صُنفت (نوع، دور، نية، شراكة، شريك، تجنب، نفس الوحدة، نسبة حاكمة) مع الاحتفاظ بالنص الأصلي، وما لا يقبل التصنيف يبقى شرطًا خاصًا معلنًا في تقرير صاحبه لا يسقط ولا يعالج صامتًا.',
+      'نسبة تحقيق الرغبات موزونة بصيغة معلنة: الطلبات المحققة ÷ كل الطلبات المقاسة × 100 وكل طلب وزن واحد، ويعلن عدد الأشخاص (المسلسلات) منفصلًا عن عدد طلبات التخصيص (الحصص) وعن عدد طلبات الرغبات.',
       '3) ثم تقليل الوحدات المشتركة والمساهمين المفتتين والحصص ومن في أكثر من وحدة مشتركة والحصص الضئيلة أقل من 0.05 سهم. الوحدة الكاملة هي الأصل، والاشتراك والتجزئة استثناء في أضيق حد.'
     ]},
     {h:'الاستثناءات المعلنة',lines:[
@@ -2437,11 +2745,15 @@ function transparencyMinutes(){
     ]},
     {h:'العشوائية والبذرة وحدود المشغل',lines:[
       'يرتب المساهمون والوحدات ترتيبًا قانونيًا ثابتًا قبل بدء المحرك، ثم يخلط ترتيبهما عشوائيًا بالبذرة نفسها داخل بناء كل محاولة، فلا أفضلية لترتيب الأرقام ولا لموضع في القائمة، وكسر التعادل بالبذرة لا بأسبقية الرقم. البذرة نفسها بالبيانات نفسها والإصدار نفسه تعيد النتيجة نفسها.',
-      'بصدق: المشغل يستطيع تغيير البذرة وتشغيل نسخ متعددة واعتماد النسخة التي يختارها؛ هذا ضبط إجرائي معلن لا كود خفي، وعلاجه اتفاق الحاضرين على البذرة وعدد النسخ قبل التشغيل وتوثيقهما في هذا المحضر وبصمة الاعتماد النهائية بعده.',
+      'مصدر العشوائية مستقل وعلني: تثبت بصمة البيانات والإعدادات وتنشر خارج الجهاز قبل القرعة، ثم تدخل قيمة علنية لا يتحكم فيها أحد — كنتيجة سحب علني يعلن بعد التثبيت — بذرة للقرعة علنًا أمام الحاضرين، وتشتق البذرة منها وبصمة الالتزام بصيغة معلنة يستطيع أي حاضر إعادة حسابها، والتطبيق دون إنترنت. لا تشغيل بلا بصمة مثبتة مطابقة وقيمة علنية مدخلة بعدها وبذرة مشتقة منها.',
+      state.commitment?('بصمة الالتزام المثبتة حاليًا: '+state.commitment.hash+' بتاريخ '+state.commitment.time+' — '+(state.commitment.hash===inputFingerprint()?'مطابقة للبيانات والإعدادات الحالية.':'غير مطابقة للحالية، فيلزم إعادة التثبيت والنشر قبل أي قرعة.')):'بصمة الالتزام لم تثبت بعد في هذه اللحظة؛ تثبت وتنشر قبل إدخال القيمة العلنية.',
+      state.publicSeed?('القيمة العلنية المدخلة: '+state.publicSeed.value+' والبذرة المشتقة منها: '+state.publicSeed.derivedSeed+'.'):'القيمة العلنية لم تدخل بعد؛ تدخل أمام الحاضرين بعد نشر بصمة الالتزام.',
+      'سجل التدقيق متسلسل البصمات للمدخلات والبذرة والإعدادات والنتيجة، فأي تعديل يكسر السلسلة؛ وبصدق: نشره خارج الجهاز وقت القرعة هو ما يجعله غير قابل للتعديل عمليًا.',
+      'بصدق: المشغل يستطيع تشغيل نسخ متعددة واعتماد النسخة التي يختارها؛ هذا ضبط إجرائي معلن لا كود خفي، وعلاجه اتفاق الحاضرين على عدد النسخ قبل التشغيل ومقارنة الحلول البديلة بالمعايير المعلنة قبل اختيار النسخة النهائية وتوثيق ذلك في هذا المحضر وبصمة الاعتماد النهائية بعده.',
       'اختبار الأمثلية المستقل مقارنة بطريقة مختلفة، لا إثبات أمثلية مطلقة.'
     ]},
     {h:'التقارير والبصمة بعد القرعة',lines:[
-      'بعد التشغيل: تقرير رغبات فردي لكل مساهم بسبب عدم التحقق، وتقرير عدالة مقارنة بين المتساوين في الحقوق والظروف مع تنبيه التفاوت الكبير، واختبار أمثلية مستقل، وبصمة اعتماد نهائية SHA-256 تربط ملفي المساهمين والوحدات والبذرة وإصدار البرنامج والنتيجة وتكشف أي تغيير لاحق بمقارنتها.',
+      'بعد التشغيل وقبل الاعتماد: تقرير رغبات فردي لكل مساهم بما تحقق وما لم يتحقق وأسبابه، وتقرير رصيد قبل السداد وبعده وبعد التخصيص، وتقرير عدالة مقارنة بين المتساوين في الحقوق والظروف مع تنبيه التفاوت الكبير، ومقارنة الحلول البديلة واختبار أمثلية مستقل بمعايير معلنة، وسجل متسلسل البصمات، وبصمة اعتماد نهائية SHA-256 تربط ملفي المساهمين والوحدات والبذرة وإصدار البرنامج والنتيجة وتكشف أي تغيير لاحق بمقارنتها.',
       'كل التقارير تصدّر PDF فقط وبالمسلسل فقط بلا أسماء.'
     ]}
   ];
@@ -2457,6 +2769,13 @@ function renderGuarantees(){
   sel.innerHTML=state.versions.length?state.versions.map(function(v){return '<option value="'+v.id+'">'+esc(v.name)+(v.id===state.approvedId?' (المعتمدة)':'')+'</option>';}).join(''):'<option value="">لا توجد نسخ بعد</option>';
   if(cur&&state.versions.some(function(v){return v.id===cur;})) sel.value=cur;
   else if(state.approvedId) sel.value=state.approvedId;
+  var cs=$('gu-commitment-status'), ps=$('gu-public-seed-status');
+  if(cs) cs.innerHTML=state.commitment
+    ?'<div class="alert '+(state.commitment.hash===inputFingerprint()?'alert-ok':'alert-err')+'">'+(state.commitment.hash===inputFingerprint()?'✓ بصمة البيانات والإعدادات مثبتة ومطابقة للحالية':'✖ البيانات أو الإعدادات تغيرت بعد تثبيت البصمة — القرعة متوقفة حتى إعادة التثبيت والنشر')+' بتاريخ '+esc(state.commitment.time)+'</div><div class="hash">'+esc(state.commitment.hash)+'</div>'
+    :'<div class="alert alert-warn">لم تثبت بصمة البيانات والإعدادات بعد — لا قرعة قبل تثبيتها ونشرها خارج الجهاز.</div>';
+  if(ps) ps.innerHTML=state.publicSeed
+    ?'<div class="alert alert-ok">✓ القيمة العلنية: '+esc(state.publicSeed.value)+' — البذرة المشتقة علنًا: '+state.publicSeed.derivedSeed+' بتاريخ '+esc(state.publicSeed.time)+'</div>'
+    :'<div class="alert alert-warn">لم تدخل قيمة علنية بعد لاشتقاق البذرة أمام الحاضرين.</div>';
 }
 function blocksHtml(rep){
   return '<h3 style="margin-top:0">'+esc(rep.title)+'</h3>'+rep.blocks.map(function(b){
@@ -2465,11 +2784,14 @@ function blocksHtml(rep){
 }
 function showGuarantee(kind){
   var ver=guaranteeVersion();
-  if(kind!=='minutes'&&!ver){ toast('شغّل القرعة أولًا لإنشاء نسخة'); return; }
+  if(['minutes','chain','alternatives'].indexOf(kind)<0&&!ver){ toast('شغّل القرعة أولًا لإنشاء نسخة'); return; }
   var rep=kind==='individual'?individualWishesReport(ver)
     :kind==='fairness'?fairnessReport(ver)
     :kind==='optimality'?optimalityReport(ver)
     :kind==='fingerprint'?fingerprintReport(ver)
+    :kind==='balance'?balanceReport(ver)
+    :kind==='alternatives'?alternativesReport()
+    :kind==='chain'?chainReport()
     :transparencyMinutes();
   $('gu-out').innerHTML=blocksHtml(rep);
   $('gu-out').scrollIntoView({behavior:'smooth'});
@@ -2528,14 +2850,17 @@ async function downloadBlocksPDF(rep, filename){
 }
 function downloadGuaranteePDF(kind){
   var ver=guaranteeVersion();
-  if(kind!=='minutes'&&!ver){ toast('شغّل القرعة أولًا لإنشاء نسخة'); return; }
+  if(['minutes','chain','alternatives'].indexOf(kind)<0&&!ver){ toast('شغّل القرعة أولًا لإنشاء نسخة'); return; }
   var rep=kind==='individual'?individualWishesReport(ver)
     :kind==='fairness'?fairnessReport(ver)
     :kind==='optimality'?optimalityReport(ver)
     :kind==='fingerprint'?fingerprintReport(ver)
+    :kind==='balance'?balanceReport(ver)
+    :kind==='alternatives'?alternativesReport()
+    :kind==='chain'?chainReport()
     :transparencyMinutes();
-  var names={individual:'تقرير-الرغبات-الفردي',fairness:'تقرير-العدالة-المقارنة',optimality:'اختبار-الأمثلية-المستقل',fingerprint:'بصمة-الاعتماد-النهائية',minutes:'محضر-شفافية-القرعة'};
-  return downloadBlocksPDF(rep,names[kind]+(ver&&kind!=='minutes'?'-'+ver.name:'')+'.pdf');
+  var names={individual:'تقرير-الرغبات-الفردي',fairness:'تقرير-العدالة-المقارنة',optimality:'اختبار-الأمثلية-المستقل',fingerprint:'بصمة-الاعتماد-النهائية',balance:'تقرير-الرصيد',alternatives:'مقارنة-الحلول-البديلة',chain:'سجل-متسلسل-البصمات',minutes:'محضر-شفافية-القرعة'};
+  return downloadBlocksPDF(rep,names[kind]+(ver&&['minutes','chain','alternatives'].indexOf(kind)<0?'-'+ver.name:'')+'.pdf');
 }
 function issueFinalFingerprint(){
   var ver=guaranteeVersion(); if(!ver){ toast('شغّل القرعة أولًا لإنشاء نسخة'); return; }
@@ -2648,7 +2973,7 @@ function resultRows(ver){
 }
 function exportResult(fmtType){ var ver=state.versions.find(function(x){return x.id===$('rep-version').value;}); if(!ver){ toast('لا توجد نسخة محددة'); return; } exportRows(resultRows(ver),'نتائج-'+ver.name,fmtType); }
 function exportSwaps(){ var rows=[['رقم المعاملة','الحصة الأولى','قيمتها','الحصة الثانية','قيمتها','الأسهم','الفرق المالي','الطرف المستحق','حالة الموافقة','حالة السداد','التاريخ']]; state.swaps.forEach(function(s){ rows.push([s.num,s.aLabel,s.aValue,s.bLabel,s.bValue,s.shares,s.diff,s.beneficiary,s.status,s.payStatus,s.date]); }); exportRows(rows,'المبادلات-والتعويضات','xlsx'); }
-function exportAudit(){ var rows=[['الوقت','العملية','التفاصيل']]; state.audit.slice().reverse().forEach(function(a){ rows.push([a.time,a.action,a.details]); }); exportRows(rows,'سجل-التدقيق','xlsx'); }
+function exportAudit(){ var rows=[['رقم القيد','الوقت','العملية','التفاصيل','بصمة القيد السابق','بصمة القيد']]; state.audit.forEach(function(a){ rows.push([a.seq||'',a.time,a.action,a.details,a.prevHash||'',a.hash||'']); }); exportRows(rows,'سجل-التدقيق-متسلسل-البصمات','xlsx'); }
 /* ===== توليد PDF فعلي دون إنترنت: رسم التقرير بـCanvas بخط Cairo المضمّن
    (المتصفح يشكّل العربية RTL سليمًا) ثم تضمين الصفحات صور JPEG في ملف PDF ===== */
 function pdfWrap(ctx, text, maxW){
@@ -2781,15 +3106,19 @@ async function downloadReportPDF(){
 
 /* ================= سجل التدقيق ================= */
 function renderAudit(){
-  if(!state.audit.length){ $('audit-list').innerHTML='<div class="empty"><div class="big">السجل فارغ</div>ستظهر هنا كل العمليات المؤثرة بترتيب زمني.</div>'; return; }
-  var rows=state.audit.map(function(a){ return '<tr><td style="white-space:nowrap">'+esc(a.time)+'</td><td><b>'+esc(a.action)+'</b></td><td>'+esc(a.details)+'</td></tr>'; }).join('');
-  $('audit-list').innerHTML='<div class="tblwrap"><table><thead><tr><th>الوقت</th><th>العملية</th><th>التفاصيل</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+  var box=$('audit-list'); if(!box) return;
+  if(!state.audit.length){ box.innerHTML='<div class="empty"><div class="big">السجل فارغ</div>ستظهر هنا كل العمليات المؤثرة بترتيب زمني متسلسل البصمات.</div>'; return; }
+  var v=verifyAuditChain();
+  var rows=state.audit.slice().reverse().map(function(a){ return '<tr><td class="num-cell">'+(a.seq||'')+'</td><td style="white-space:nowrap">'+esc(a.time)+'</td><td><b>'+esc(a.action)+'</b></td><td>'+esc(a.details)+'</td><td><div class="hash" style="font-size:.68rem">'+esc(a.hash||'')+'</div></td></tr>'; }).join('');
+  box.innerHTML='<div class="alert '+(v.ok?'alert-ok':'alert-err')+'">'+(v.ok?'✓ سلسلة البصمات سليمة: '+v.count+' قيدًا. رأس السلسلة: ':'✖ سلسلة البصمات مكسورة عند القيد '+v.at+': '+esc(v.why)+' — لا تعتمد نتيجة قبل المراجعة. ')+'</div>'
+    +(v.ok?'<div class="hash">'+esc(v.head)+'</div><p class="small">انشر رأس السلسلة خارج الجهاز وقت القرعة؛ نشره هو ما يجعل السجل غير قابل للتعديل عمليًا.</p>':'')
+    +'<div class="tblwrap"><table><thead><tr><th>#</th><th>الوقت</th><th>العملية</th><th>التفاصيل</th><th>بصمة القيد</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
 }
 
 /* ================= بيانات تجريبية / مسح ================= */
 async function loadDemo(){
   if(state.units.length||state.holders.length){ if(!(await askConfirm('تحميل البيانات التجريبية يستبدل البيانات الحالية. متابعة؟'))) return; }
-  state.units=[]; state.holders=[]; state.versions=[]; state.approvedId=null; state.swaps=[]; state.ownerGroups=[];
+  state.units=[]; state.holders=[]; state.versions=[]; state.approvedId=null; state.swaps=[]; state.ownerGroups=[]; state.excludedHolders=[]; state.commitment=null; state.publicSeed=null;
   var demoU=[['M-1','محل تجاري','الأرضي',70,140,1400000,'واجهة رئيسية'],['M-2','محل تجاري','الأرضي',50,100,1000000,'واجهة رئيسية'],['S-101','شقة سكنية','الأول',100,80,800000,'جانبية'],['S-102','شقة سكنية','الأول',90,70,700000,'خلفية'],['S-201','شقة سكنية','الثاني',95,70,700000,'جانبية']];
   demoU.forEach(function(d){ state.units.push({id:'U'+(state.seqUnit++),code:d[0],type:d[1],floor:d[2],area:d[3],shares:d[4],value:d[5],meter:Math.round(d[5]/d[3]),facing:d[6],status:'داخلة في القرعة',desc:'',notes:''}); });
   var demoH=[[1,100],[2,80],[3,70],[4,60],[5,50],[6,40],[7,35],[8,25]];
@@ -2799,7 +3128,7 @@ async function loadDemo(){
 }
 async function clearAll(){
   if(!(await askConfirm('سيتم مسح كل البيانات والنسخ والمبادلات في هذه الجلسة. متابعة؟'))) return;
-  state.units=[]; state.holders=[]; state.versions=[]; state.approvedId=null; state.swaps=[]; state.audit=[]; state.ownerGroups=defaultOwnerGroups(); state.seqOwnerGroup=8;
+  state.units=[]; state.holders=[]; state.versions=[]; state.approvedId=null; state.swaps=[]; state.audit=[]; state.ownerGroups=defaultOwnerGroups(); state.seqOwnerGroup=8; state.excludedHolders=[]; state.commitment=null; state.publicSeed=null;
   audit('مسح كل البيانات','بدء جلسة جديدة فارغة'); renderAll(); toast('تم مسح كل البيانات');
 }
 
@@ -2808,7 +3137,7 @@ function renderAll(){ [renderUnits,renderHolders,renderOwnerGroups,renderValidat
 
 /* ================= الحفظ التلقائي والنسخة الاحتياطية ================= */
 var STORE_KEY='quraa_state_v1';
-function snapshotText(){ var s=state; return JSON.stringify({app:'quraa',v:2,saved:nowStr(),state:{units:s.units,holders:s.holders,versions:s.versions,approvedId:s.approvedId,swaps:s.swaps,audit:s.audit,seqUnit:s.seqUnit,seqHolder:s.seqHolder,seqSwap:s.seqSwap,settings:s.settings,recon:s.recon||null,ownerGroups:s.ownerGroups,seqOwnerGroup:s.seqOwnerGroup}}); }
+function snapshotText(){ var s=state; return JSON.stringify({app:'quraa',v:2,saved:nowStr(),state:{units:s.units,holders:s.holders,versions:s.versions,approvedId:s.approvedId,swaps:s.swaps,audit:s.audit,seqUnit:s.seqUnit,seqHolder:s.seqHolder,seqSwap:s.seqSwap,settings:s.settings,recon:null,ownerGroups:s.ownerGroups,seqOwnerGroup:s.seqOwnerGroup,excludedHolders:s.excludedHolders||[],commitment:s.commitment||null,publicSeed:s.publicSeed||null}}); }
 function setSaveStatus(ok){ var e=$('save-status'); if(e) e.textContent= ok?('محفوظ تلقائيًا في هذا المتصفح — آخر حفظ '+nowStr()):'تعذر الحفظ التلقائي في هذا المتصفح (نافذة خاصة أو التخزين معطّل) — استخدم النسخة الاحتياطية.'; }
 function saveState(){ if(state.restoring) return; try{ localStorage.setItem(STORE_KEY,snapshotText()); setSaveStatus(true); }catch(e){ setSaveStatus(false); } writeDisk(); }
 function applySnapshot(txt){
@@ -2830,7 +3159,17 @@ function applySnapshot(txt){
   /* إلغاء دمج 114+115 و132+133 بأمر معتصم 2026-12-28: حذف المجموعتين من أي حالة محفوظة قديمة أيضًا، فيعود كل مسلسل مستقلًا */
   state.ownerGroups=state.ownerGroups.filter(function(g){ var k=g.seqs.slice().sort(function(a,b){return a-b;}).join('+'); return k!=='114+115'&&k!=='132+133'; });
   state.seqOwnerGroup=s.seqOwnerGroup||(state.ownerGroups.length+1);
-  state.settings=Object.assign({},state.settings,(s.settings&&typeof s.settings==='object')?s.settings:{}); if(!state.settings.capsV3){ state.settings.maxPerShop=3; state.settings.maxPerFlat=2; state.settings.capsV3=1; } if(!(state.settings.maxPerShop>0)) state.settings.maxPerShop=3; if(!(state.settings.maxPerFlat>0)) state.settings.maxPerFlat=2; state.settings.maxPer=Math.max(state.settings.maxPerShop,state.settings.maxPerFlat); /* قاعدة معتصم 2026-12-20: حد لكل نوع، إداري بلا شركاء قدر الإمكان وبحد أقصى 2 */ state.recon=s.recon||null; state.running=false; state.stopFlag=false;
+  state.settings=Object.assign({},state.settings,(s.settings&&typeof s.settings==='object')?s.settings:{}); if(!state.settings.capsV3){ state.settings.maxPerShop=3; state.settings.maxPerFlat=2; state.settings.capsV3=1; } if(!(state.settings.maxPerShop>0)) state.settings.maxPerShop=3; if(!(state.settings.maxPerFlat>0)) state.settings.maxPerFlat=2; state.settings.maxPer=Math.max(state.settings.maxPerShop,state.settings.maxPerFlat); /* قاعدة معتصم 2026-12-20: حد لكل نوع، إداري بلا شركاء قدر الإمكان وبحد أقصى 2 */ state.recon=s.recon||null;
+  state.excludedHolders=Array.isArray(s.excludedHolders)?s.excludedHolders:[];
+  state.commitment=s.commitment||null; state.publicSeed=s.publicSeed||null;
+  state.holders.forEach(function(h){ parseTextWishes(h); });
+  var legacyUndone=undoLegacyRecon();
+  var chainMigrated=migrateAuditChain();
+  state.running=false; state.stopFlag=false;
+  if(legacyUndone||chainMigrated) setTimeout(function(){
+    if(legacyUndone) audit('إلغاء تسوية نسبية قديمة','أُعيدت الأسهم الأصلية لـ '+legacyUndone+' مساهمًا؛ التسوية النسبية التلقائية ملغاة ولا يتغير حق أحد تلقائيًا');
+    if(chainMigrated) audit('ختم سجل التدقيق بسلسلة بصمات','قيود قديمة رُتبت زمنيًا وخُتمت الآن؛ الختم يبدأ من لحظة الترحيل لا من وقت حدوثها الأصلي');
+  },0);
   var st=state.settings;
   if($('set-split')) $('set-split').checked=!!st.split; if($('set-shared')) $('set-shared').checked=!!st.shared;
   if($('set-maxper-shop')) $('set-maxper-shop').value=st.maxPerShop||3; if($('set-maxper-flat')) $('set-maxper-flat').value=st.maxPerFlat||2; if($('set-versions')) $('set-versions').value=st.versions;
