@@ -473,18 +473,10 @@ details.panel summary{cursor:pointer;font-weight:900;font-size:1.05rem}
     <input id="gu-public-value" placeholder="مثال: أرقام السحب العلني بتاريخه"></div>
     <button class="btn btn-primary no-print" onclick="enterPublicSeed()">اشتقاق بذرة القرعة علنًا من القيمة العلنية</button>
     <div id="gu-public-seed-status" style="margin-top:.6rem"></div>
-    <h4 style="margin:.9rem 0 .3rem">بديل بلا مصدر خارجي: التزام وكشف متعدد الأطراف لرقم علني غير معروف مسبقًا</h4>
-    <p class="small">بعد تثبيت بصمة البيانات ونشرها: يدخل كل حاضر من الحاضرين (اثنان على الأقل) رقمًا سريًا طويلًا من 6 خانات على الأقل لا يراه غيره، فيعرض التطبيق بصمة التزامه فقط وتنشر البصمات أولًا، ولا يحفظ الرقم السري. بعد نشر كل البصمات يكشف كل حاضر رقمه، فيتحقق التطبيق أن بصمته مطابقة، فلا يستطيع أحد تغيير رقمه بعد الالتزام، ولا يعرف أحد الرقم العلني قبل اكتمال الكشف لأن كل رقم سري عند صاحبه. عند اكتمال كشف الجميع تجمع الأرقام المكشوفة قيمة علنية وتشتق منها البذرة وبصمة البيانات. من امتنع عن الكشف أو كشف رقمًا مختلفًا يوقف القرعة حتى يكتمل الكشف الصحيح أو تلغى الآلية وتبدأ من جديد.</p>
-    <div class="field"><label for="gu-cr-label">اسم الحاضر أو رقمه في الالتزام والكشف</label>
-    <input id="gu-cr-label" placeholder="مثال: حاضر 1"></div>
-    <div class="field"><label for="gu-cr-secret">الرقم السري (6 خانات على الأقل، لا يظهر ولا يحفظ قبل الكشف)</label>
-    <input id="gu-cr-secret" type="password" inputmode="numeric" autocomplete="off" placeholder="رقم سري طويل"></div>
-    <div class="rowflex no-print">
-      <button class="btn btn-primary" onclick="crAddCommitmentUI()">إضافة بصمة التزام</button>
-      <button class="btn btn-navy" onclick="crRevealUI()">كشف الرقم والتحقق من بصمته</button>
-      <button class="btn btn-ghost" onclick="crCancelUI()">إلغاء الالتزام والكشف والبدء من جديد</button>
-    </div>
-    <div id="gu-cr-status" style="margin-top:.6rem"></div>
+    <h4 style="margin:.9rem 0 .3rem">بديل بسيط: اختيار رقم عشوائي علني من الجهاز</h4>
+    <p class="small">بعد نشر بصمة البيانات خارج الجهاز، اضغط الزر مرة واحدة فقط أمام الحاضرين: يولد التطبيق رقمًا عشوائيًا من مولد الجهاز الآمن لا يعرفه أحد مسبقًا، ويعرضه كبيرًا، ويسجله فورًا في سجل التدقيق متسلسل البصمات ويقفله، فلا يتغير، وأي محاولة إعادة توليد تظهر في السجل ولا تمحى. وتشتق بذرة القرعة من الرقم وبصمة البيانات.</p>
+    <button class="btn btn-primary no-print" onclick="generateRandomPublicNumber()">اختيار رقم عشوائي علني</button>
+    <div id="gu-random-status" style="margin-top:.6rem"></div>
   </div>
   <div class="panel">
     <h3>بعد القرعة — اختر النسخة</h3>
@@ -565,7 +557,7 @@ var state = {
   units: [], holders: [], versions: [], approvedId: null, swaps: [],
   ownerGroups: defaultOwnerGroups(), seqOwnerGroup: 8,
   audit: [], seqUnit: 1, seqHolder: 1, seqSwap: 1,
-  excludedHolders: [], commitment: null, publicSeed: null, commitReveal: null,
+  excludedHolders: [], commitment: null, publicSeed: null,
   settings: { split: true, shared: true, maxPer: 3, maxPerShop: 3, maxPerFlat: 2, capsV3: 1, versions: 3, timeout: 10, seed: '' },
   running: false, stopFlag: false
 };
@@ -1387,7 +1379,7 @@ function confirmImport(kind){
   if(!p) return;
   if(kind==='units'){ state.units=p.rows.map(function(o){ o.id='U'+(state.seqUnit++); o.meter=o.area>0&&o.value>0?Math.round(o.value/o.area*100)/100:0; return o; }); audit('استيراد وحدات',p.rows.length+' وحدة من ملف'); pendingImport.units=null; }
   else { state.holders=p.rows.map(function(o){ o.id='H'+(state.seqHolder++); return o; }); state.excludedHolders=(p.excluded||[]).concat((p.noShares||[]).map(function(o){return {seq:o.seq,ownedShares:null,remainingShares:0,reason:'بلا أسهم في الملف — لا يدخل القرعة'};})); audit('استيراد مساهمين',p.rows.length+' مساهم من ملف'+(p.hasRemaining?' — الأساس المتبقي بعد سداد المديونية، إجماليه المعتمد '+fmtSharesExact(p.totalApproved||0):'')+(p.excluded&&p.excluded.length?' — استُبعد '+p.excluded.length+' مسلسلًا لصفر/عجز المتبقي':'')+(p.noShares&&p.noShares.length?' — تُرك '+p.noShares.length+' مسلسلًا بلا أسهم دون استيراد':'')); pendingImport.holders=null; }
-  state.recon=null; state.commitment=null; state.publicSeed=null; state.commitReveal=null; renderImportPreview(); toast('تم الاستيراد بنجاح'); renderAll();
+  state.recon=null; state.commitment=null; state.publicSeed=null; renderImportPreview(); toast('تم الاستيراد بنجاح'); renderAll();
 }
 $('file-units').addEventListener('change', function(){ handleFile('units', this.files[0]); this.value=''; });
 $('file-holders').addEventListener('change', function(){ handleFile('holders', this.files[0]); this.value=''; });
@@ -1433,14 +1425,14 @@ async function approveRecon(){
   if(!(await askConfirm('اعتماد التسوية النسبية: '+dir+' أسهم كل المساهمين بنفس النسبة بمعامل '+c.factor.toFixed(6)+' ليتطابق الإجمالي مع أسهم الوحدات. متابعة؟'))) return;
   c.rows.forEach(function(r){ r.h.origShares=fromScaled(r.orig); r.h.shares=fromScaled(r.red); });
   state.recon={factor:c.factor,time:nowStr(),totalH:fromScaled(c.intH),totalU:fromScaled(c.intU),method:'أكبر باقٍ — 5 خانات عشرية'};
-  state.commitment=null; state.publicSeed=null; state.commitReveal=null;
+  state.commitment=null; state.publicSeed=null;
   audit('اعتماد تسوية الفرق النسبية','المعامل '+c.factor.toFixed(6)+' — إجمالي المساهمين '+fmtShares(state.recon.totalH)+' ← '+fmtShares(state.recon.totalU)+' — '+state.recon.method,{reconFactor:c.factor,totalH:state.recon.totalH,totalU:state.recon.totalU});
   renderAll();
 }
 function cancelRecon(){
   if(!state.recon) return;
   state.holders.forEach(function(x){ if(x.origShares!=null){ x.shares=x.origShares; delete x.origShares; } });
-  state.commitment=null; state.publicSeed=null; state.commitReveal=null;
+  state.commitment=null; state.publicSeed=null;
   audit('إلغاء تسوية الفرق النسبية','أُعيدت الأسهم الأصلية'); state.recon=null; renderAll();
 }
 function renderRecon(){
@@ -2573,7 +2565,7 @@ function freezeCommitment(){
   var v=validateData();
   if(!state.units.length||!state.holders.length){ toast('استورد الوحدات والمساهمين أولًا'); return; }
   state.commitment={hash:inputFingerprint(),time:nowStr()};
-  state.publicSeed=null; state.commitReveal=null;
+  state.publicSeed=null;
   audit('تثبيت بصمة البيانات والإعدادات قبل القرعة',state.commitment.hash,{commitment:state.commitment.hash,totalU:v.totalU,totalH:v.totalH,version:APP_VERSION});
   saveState(); renderGuarantees(); showGuarantee('minutes');
   toast('ثُبتت بصمة البيانات والإعدادات — انشرها خارج الجهاز قبل إدخال القيمة العلنية');
@@ -2582,7 +2574,7 @@ function enterPublicSeed(){
   var val=($('gu-public-value')?$('gu-public-value').value:'').trim();
   if(!state.commitment){ toast('ثبّت بصمة البيانات والإعدادات وانشرها أولًا، ثم أدخل القيمة العلنية'); return; }
   if(state.commitment.hash!==inputFingerprint()){ toast('البيانات أو الإعدادات تغيرت بعد تثبيت البصمة — أعد التثبيت والنشر قبل إدخال القيمة العلنية'); return; }
-  if(crPending()){ toast('الالتزام والكشف جارٍ ولم يكتمل — أكمل الكشف أو ألغ الآلية قبل إدخال قيمة علنية خارجية'); return; }
+  if(state.publicSeed&&state.publicSeed.commitmentHash===state.commitment.hash){ audit('محاولة تغيير القيمة العلنية المقفلة','القيمة المقفلة: '+state.publicSeed.value+' — لم تتغير، والمحاولة مسجلة ولا تمحى',{commitment:state.commitment.hash,publicValue:state.publicSeed.value,derivedSeed:state.publicSeed.derivedSeed}); saveState(); renderGuarantees(); toast('القيمة العلنية مقفلة ولا تتغير — وسجلت المحاولة في سجل التدقيق'); return; }
   if(!val){ toast('أدخل القيمة العلنية كما ظهرت أمام الحاضرين'); return; }
   var derived=derivePublicSeed(state.commitment.hash,val);
   state.publicSeed={value:val,derivedSeed:derived,time:nowStr(),commitmentHash:state.commitment.hash};
@@ -2592,72 +2584,33 @@ function enterPublicSeed(){
   saveState(); renderGuarantees(); showGuarantee('minutes');
   toast('اشتُقت البذرة علنًا: '+derived);
 }
-function crCommitHash(commitmentHash,label,secret){
-  return sha256Hex(commitmentHash+'|التزام وكشف|'+String(label).trim()+'|'+String(secret).trim());
-}
-function crAddCommitment(label,secret){
-  label=String(label||'').trim(); secret=String(secret||'').trim();
-  if(!state.commitment) return 'ثبّت بصمة البيانات والإعدادات وانشرها أولًا، ثم ابدأ الالتزام والكشف.';
-  if(state.commitment.hash!==inputFingerprint()) return 'البيانات أو الإعدادات تغيرت بعد تثبيت البصمة — أعد التثبيت والنشر قبل الالتزام.';
-  if(state.publicSeed) return 'البذرة اشتقت فعلًا من قيمة علنية — أعد تثبيت البصمة لبدء التزام وكشف جديد.';
-  if(!label) return 'اكتب اسم الحاضر أو رقمه.';
-  if(secret.length<6) return 'الرقم السري قصير: 6 خانات على الأقل حتى لا تخمن بصمته.';
-  if(!state.commitReveal||state.commitReveal.commitmentHash!==state.commitment.hash)
-    state.commitReveal={commitmentHash:state.commitment.hash,parties:[],time:nowStr()};
-  if(state.commitReveal.parties.some(function(x){return x.label===label;})) return 'هذا الحاضر التزم فعلًا ولا يستطيع تغيير التزامه.';
-  if(state.commitReveal.parties.some(function(x){return x.revealed!=null;})) return 'بدأ الكشف فعلًا فلا التزامات جديدة — أكمل كشف الملتزمين أو ألغ الآلية وابدأ من جديد.';
-  state.commitReveal.parties.push({label:label,hash:crCommitHash(state.commitment.hash,label,secret),revealed:null});
-  audit('التزام برقم سري لاختيار الرقم العلني','الحاضر: '+label+' — بصمة الالتزام: '+state.commitReveal.parties[state.commitReveal.parties.length-1].hash,{commitment:state.commitment.hash,label:label});
-  return null;
-}
-function crReveal(label,secret){
-  label=String(label||'').trim(); secret=String(secret||'').trim();
-  if(!state.commitReveal) return 'لا التزامات بعد: أضف بصمات التزام الحاضرين وانشرها أولًا.';
-  var party=state.commitReveal.parties.find(function(x){return x.label===label;});
-  if(!party) return 'لا التزام بهذا الاسم أو الرقم.';
-  if(party.revealed!=null) return 'هذا الحاضر كشف رقمه فعلًا.';
-  if(crCommitHash(state.commitReveal.commitmentHash,label,secret)!==party.hash)
-    return 'الرقم المكشوف لا يطابق بصمة الالتزام المنشورة — رفض الكشف ولم يتغير شيء.';
-  party.revealed=secret;
-  audit('كشف رقم سري والتحقق من بصمة الالتزام','الحاضر: '+label+' — الرقم المكشوف: '+secret,{commitment:state.commitReveal.commitmentHash,label:label,revealed:secret});
-  if(state.commitReveal.parties.length>=2&&state.commitReveal.parties.every(function(x){return x.revealed!=null;})){
-    var val='التزام وكشف متعدد الأطراف: '+state.commitReveal.parties.map(function(x){return x.label+'='+x.revealed;}).join('؛ ');
-    var derived=derivePublicSeed(state.commitment.hash,val);
-    state.publicSeed={value:val,derivedSeed:derived,time:nowStr(),commitmentHash:state.commitment.hash,method:'commit-reveal'};
-    state.settings.seed=String(derived);
-    if(typeof document!=='undefined'&&$('set-seed')) $('set-seed').value=derived;
-    audit('اكتمال الكشف واشتقاق بذرة القرعة','القيمة العلنية المجمعة: '+val+' — البذرة المشتقة: '+derived,{commitment:state.commitment.hash,publicValue:val,derivedSeed:derived});
+function generateRandomPublicNumber(){
+  if(!state.commitment){ toast('ثبّت بصمة البيانات والإعدادات وانشرها أولًا، ثم اختر الرقم العشوائي أمام الحاضرين'); return null; }
+  if(state.commitment.hash!==inputFingerprint()){ toast('البيانات أو الإعدادات تغيرت بعد تثبيت البصمة — أعد التثبيت والنشر قبل اختيار الرقم'); return null; }
+  if(state.publicSeed&&state.publicSeed.commitmentHash===state.commitment.hash){
+    audit('محاولة إعادة توليد الرقم العشوائي العلني','الرقم المقفل: '+state.publicSeed.value+' — لم يتغير، والمحاولة مسجلة ولا تمحى',{commitment:state.commitment.hash,publicValue:state.publicSeed.value,derivedSeed:state.publicSeed.derivedSeed});
+    saveState(); renderGuarantees();
+    toast('الرقم العشوائي مقفل ولا يتغير — وسجلت محاولة إعادة التوليد في سجل التدقيق');
+    return state.publicSeed;
   }
-  return null;
-}
-function crPending(){
-  return !!(state.commitReveal&&state.commitReveal.parties.length&&!state.publicSeed);
-}
-function crAddCommitmentUI(){
-  var err=crAddCommitment($('gu-cr-label').value,$('gu-cr-secret').value);
-  $('gu-cr-secret').value='';
-  if(err){ toast(err); return; }
-  saveState(); renderGuarantees(); toast('أضيفت بصمة الالتزام — انشرها، والرقم السري لم يحفظ');
-}
-function crRevealUI(){
-  var err=crReveal($('gu-cr-label').value,$('gu-cr-secret').value);
-  $('gu-cr-secret').value='';
-  if(err){ toast(err); renderGuarantees(); return; }
+  var buf=new Uint32Array(1);
+  globalThis.crypto.getRandomValues(buf);
+  var num=String(buf[0]%1000000000).padStart(9,'0');
+  var val='رقم عشوائي علني من الجهاز: '+num;
+  var derived=derivePublicSeed(state.commitment.hash,val);
+  state.publicSeed={value:val,randomNumber:num,derivedSeed:derived,time:nowStr(),commitmentHash:state.commitment.hash,method:'device-random',locked:true};
+  state.settings.seed=String(derived);
+  if($('set-seed')) $('set-seed').value=derived;
+  audit('اختيار رقم عشوائي علني من الجهاز وقفله','الرقم العشوائي: '+num+' — البذرة المشتقة: '+derived,{commitment:state.commitment.hash,publicValue:val,derivedSeed:derived});
   saveState(); renderGuarantees(); showGuarantee('minutes');
-  toast(state.publicSeed?'اكتمل الكشف واشتُقت البذرة علنًا: '+state.publicSeed.derivedSeed:'كشف صحيح مطابق للبصمة — بانتظار كشف باقي الملتزمين');
-}
-function crCancelUI(){
-  if(!state.commitReveal){ toast('لا التزام وكشف جارٍ لإلغائه'); return; }
-  state.commitReveal=null;
-  audit('إلغاء الالتزام والكشف','ألغيت الآلية قبل اكتمال الكشف ولم تشتق بذرة منها');
-  saveState(); renderGuarantees(); toast('ألغي الالتزام والكشف — ابدأ من جديد أو أدخل قيمة علنية خارجية');
+  toast('الرقم العشوائي العلني: '+num+' — مقفل ومسجل، والبذرة المشتقة: '+derived);
+  return state.publicSeed;
 }
 function drawGateError(){
   /* بوابة القرعة النهائية: لا تشغيل إلا ببصمة مدخلات مثبتة مطابقة وقيمة
      علنية مدخلة بعدها وبذرة مشتقة منها، وإجماليين متساويين بعد التسوية النسبية المعتمدة عند اختلافهما */
   if(!state.commitment) return 'ثبّت بصمة البيانات والإعدادات من صفحة الضمانات وانشرها خارج الجهاز أولًا، ثم أدخل القيمة العلنية أمام الحاضرين.';
   if(state.commitment.hash!==inputFingerprint()) return 'البيانات أو الإعدادات تغيرت بعد تثبيت البصمة — أعد تثبيت البصمة ونشرها، ثم أدخل قيمة علنية جديدة.';
-  if(crPending()) return 'الالتزام والكشف لم يكتمل: لا قرعة قبل أن يكشف كل ملتزم رقمه الصحيح المطابق لبصمته، أو إلغاء الآلية والبدء من جديد.';
   if(!state.publicSeed||state.publicSeed.commitmentHash!==state.commitment.hash) return 'أدخل القيمة العلنية التي لا يتحكم فيها أحد من صفحة الضمانات أمام الحاضرين لاشتقاق البذرة.';
   if(parseInt(state.settings.seed,10)!==state.publicSeed.derivedSeed) return 'البذرة الحالية ليست المشتقة من القيمة العلنية — أعد إدخال القيمة العلنية ولا تغير البذرة يدويًا.';
   return null;
@@ -2820,7 +2773,7 @@ function transparencyMinutes(){
     ]},
     {h:'العشوائية والبذرة وحدود المشغل',lines:[
       'يرتب المساهمون والوحدات ترتيبًا قانونيًا ثابتًا قبل بدء المحرك، ثم يخلط ترتيبهما عشوائيًا بالبذرة نفسها داخل بناء كل محاولة، فلا أفضلية لترتيب الأرقام ولا لموضع في القائمة، وكسر التعادل بالبذرة لا بأسبقية الرقم. البذرة نفسها بالبيانات نفسها والإصدار نفسه تعيد النتيجة نفسها.',
-      'بديل بلا مصدر خارجي — التزام وكشف متعدد الأطراف: بعد تثبيت بصمة البيانات ونشرها يدخل كل حاضر من اثنين على الأقل رقمًا سريًا طويلًا لا يراه غيره، فتنشر بصمات الالتزام فقط ولا تحفظ الأرقام، ثم يكشف كل حاضر رقمه فيتحقق التطبيق من بصمته فلا يستطيع تغييره بعد الالتزام، ولا يعرف أحد الرقم العلني قبل اكتمال الكشف. عند اكتمال كشف الجميع تجمع الأرقام المكشوفة قيمة علنية وتشتق البذرة منها وبصمة البيانات، ولا قرعة قبل اكتمال الكشف الصحيح.',
+      'بديل بسيط بلا مصدر خارجي: بعد نشر بصمة البيانات يضغط المشغل زر «اختيار رقم عشوائي علني» مرة واحدة أمام الحاضرين، فيولد التطبيق رقمًا عشوائيًا من مولد الجهاز الآمن لا يعرفه أحد مسبقًا، ويعرضه كبيرًا ويسجله فورًا في سجل التدقيق متسلسل البصمات ويقفله فلا يتغير، وأي محاولة إعادة توليد تظهر في السجل ولا تمحى، وتشتق البذرة من الرقم وبصمة البيانات.',
       'مصدر العشوائية مستقل وعلني: تثبت بصمة البيانات والإعدادات وتنشر خارج الجهاز قبل القرعة، ثم تدخل قيمة علنية لا يتحكم فيها أحد — كنتيجة سحب علني يعلن بعد التثبيت — بذرة للقرعة علنًا أمام الحاضرين، وتشتق البذرة منها وبصمة الالتزام بصيغة معلنة يستطيع أي حاضر إعادة حسابها، والتطبيق دون إنترنت. لا تشغيل بلا بصمة مثبتة مطابقة وقيمة علنية مدخلة بعدها وبذرة مشتقة منها.',
       state.commitment?('بصمة الالتزام المثبتة حاليًا: '+state.commitment.hash+' بتاريخ '+state.commitment.time+' — '+(state.commitment.hash===inputFingerprint()?'مطابقة للبيانات والإعدادات الحالية.':'غير مطابقة للحالية، فيلزم إعادة التثبيت والنشر قبل أي قرعة.')):'بصمة الالتزام لم تثبت بعد في هذه اللحظة؛ تثبت وتنشر قبل إدخال القيمة العلنية.',
       state.publicSeed?('القيمة العلنية المدخلة: '+state.publicSeed.value+' والبذرة المشتقة منها: '+state.publicSeed.derivedSeed+'.'):'القيمة العلنية لم تدخل بعد؛ تدخل أمام الحاضرين بعد نشر بصمة الالتزام.',
@@ -2849,10 +2802,10 @@ function renderGuarantees(){
   if(cs) cs.innerHTML=state.commitment
     ?'<div class="alert '+(state.commitment.hash===inputFingerprint()?'alert-ok':'alert-err')+'">'+(state.commitment.hash===inputFingerprint()?'✓ بصمة البيانات والإعدادات مثبتة ومطابقة للحالية':'✖ البيانات أو الإعدادات تغيرت بعد تثبيت البصمة — القرعة متوقفة حتى إعادة التثبيت والنشر')+' بتاريخ '+esc(state.commitment.time)+'</div><div class="hash">'+esc(state.commitment.hash)+'</div>'
     :'<div class="alert alert-warn">لم تثبت بصمة البيانات والإعدادات بعد — لا قرعة قبل تثبيتها ونشرها خارج الجهاز.</div>';
-  var crs=$('gu-cr-status');
-  if(crs) crs.innerHTML=state.commitReveal&&state.commitReveal.parties.length
-    ?'<div class="alert '+(state.publicSeed?'alert-ok':'alert-warn')+'">'+(state.publicSeed?'✓ اكتمل الالتزام والكشف واشتُقت البذرة من الأرقام المكشوفة.':'الالتزام والكشف جارٍ: لا قرعة قبل اكتمال كشف كل الملتزمين أرقامهم الصحيحة.')+'<br>'+state.commitReveal.parties.map(function(x){return esc(x.label)+': بصمة الالتزام '+esc(x.hash.slice(0,16))+'… — '+(x.revealed!=null?'كشف الرقم '+esc(x.revealed)+' ✓':'لم يكشف بعد');}).join('<br>')+'</div>'
-    :'<div class="alert alert-warn">لا التزامات بعد: أضف بصمة التزام كل حاضر وانشر البصمات قبل أي كشف.</div>';
+  var rs=$('gu-random-status');
+  if(rs) rs.innerHTML=state.publicSeed&&state.publicSeed.method==='device-random'
+    ?'<div class="alert alert-ok">الرقم العشوائي العلني المقفل<div style="font-size:2.6rem;font-weight:800;letter-spacing:.15em" dir="ltr">'+esc(state.publicSeed.randomNumber)+'</div>البذرة المشتقة منه وبصمة البيانات: '+state.publicSeed.derivedSeed+' — مسجل في سجل التدقيق ولا يتغير.</div>'
+    :'<div class="alert alert-warn">لم يختر رقم عشوائي علني بعد: انشر بصمة البيانات أولًا ثم اضغط الزر مرة واحدة أمام الحاضرين.</div>';
   if(ps) ps.innerHTML=state.publicSeed
     ?'<div class="alert alert-ok">✓ القيمة العلنية: '+esc(state.publicSeed.value)+' — البذرة المشتقة علنًا: '+state.publicSeed.derivedSeed+' بتاريخ '+esc(state.publicSeed.time)+'</div>'
     :'<div class="alert alert-warn">لم تدخل قيمة علنية بعد لاشتقاق البذرة أمام الحاضرين.</div>';
@@ -3198,7 +3151,7 @@ function renderAudit(){
 /* ================= بيانات تجريبية / مسح ================= */
 async function loadDemo(){
   if(state.units.length||state.holders.length){ if(!(await askConfirm('تحميل البيانات التجريبية يستبدل البيانات الحالية. متابعة؟'))) return; }
-  state.units=[]; state.holders=[]; state.versions=[]; state.approvedId=null; state.swaps=[]; state.ownerGroups=[]; state.excludedHolders=[]; state.commitment=null; state.publicSeed=null; state.commitReveal=null;
+  state.units=[]; state.holders=[]; state.versions=[]; state.approvedId=null; state.swaps=[]; state.ownerGroups=[]; state.excludedHolders=[]; state.commitment=null; state.publicSeed=null;
   var demoU=[['M-1','محل تجاري','الأرضي',70,140,1400000,'واجهة رئيسية'],['M-2','محل تجاري','الأرضي',50,100,1000000,'واجهة رئيسية'],['S-101','شقة سكنية','الأول',100,80,800000,'جانبية'],['S-102','شقة سكنية','الأول',90,70,700000,'خلفية'],['S-201','شقة سكنية','الثاني',95,70,700000,'جانبية']];
   demoU.forEach(function(d){ state.units.push({id:'U'+(state.seqUnit++),code:d[0],type:d[1],floor:d[2],area:d[3],shares:d[4],value:d[5],meter:Math.round(d[5]/d[3]),facing:d[6],status:'داخلة في القرعة',desc:'',notes:''}); });
   var demoH=[[1,100],[2,80],[3,70],[4,60],[5,50],[6,40],[7,35],[8,25]];
@@ -3208,7 +3161,7 @@ async function loadDemo(){
 }
 async function clearAll(){
   if(!(await askConfirm('سيتم مسح كل البيانات والنسخ والمبادلات في هذه الجلسة. متابعة؟'))) return;
-  state.units=[]; state.holders=[]; state.versions=[]; state.approvedId=null; state.swaps=[]; state.audit=[]; state.ownerGroups=defaultOwnerGroups(); state.seqOwnerGroup=8; state.excludedHolders=[]; state.commitment=null; state.publicSeed=null; state.commitReveal=null;
+  state.units=[]; state.holders=[]; state.versions=[]; state.approvedId=null; state.swaps=[]; state.audit=[]; state.ownerGroups=defaultOwnerGroups(); state.seqOwnerGroup=8; state.excludedHolders=[]; state.commitment=null; state.publicSeed=null;
   audit('مسح كل البيانات','بدء جلسة جديدة فارغة'); renderAll(); toast('تم مسح كل البيانات');
 }
 
@@ -3217,7 +3170,7 @@ function renderAll(){ [renderUnits,renderHolders,renderOwnerGroups,renderValidat
 
 /* ================= الحفظ التلقائي والنسخة الاحتياطية ================= */
 var STORE_KEY='quraa_state_v1';
-function snapshotText(){ var s=state; return JSON.stringify({app:'quraa',v:2,saved:nowStr(),state:{units:s.units,holders:s.holders,versions:s.versions,approvedId:s.approvedId,swaps:s.swaps,audit:s.audit,seqUnit:s.seqUnit,seqHolder:s.seqHolder,seqSwap:s.seqSwap,settings:s.settings,recon:s.recon||null,ownerGroups:s.ownerGroups,seqOwnerGroup:s.seqOwnerGroup,excludedHolders:s.excludedHolders||[],commitment:s.commitment||null,publicSeed:s.publicSeed||null,commitReveal:s.commitReveal||null}}); }
+function snapshotText(){ var s=state; return JSON.stringify({app:'quraa',v:2,saved:nowStr(),state:{units:s.units,holders:s.holders,versions:s.versions,approvedId:s.approvedId,swaps:s.swaps,audit:s.audit,seqUnit:s.seqUnit,seqHolder:s.seqHolder,seqSwap:s.seqSwap,settings:s.settings,recon:s.recon||null,ownerGroups:s.ownerGroups,seqOwnerGroup:s.seqOwnerGroup,excludedHolders:s.excludedHolders||[],commitment:s.commitment||null,publicSeed:s.publicSeed||null}}); }
 function setSaveStatus(ok){ var e=$('save-status'); if(e) e.textContent= ok?('محفوظ تلقائيًا في هذا المتصفح — آخر حفظ '+nowStr()):'تعذر الحفظ التلقائي في هذا المتصفح (نافذة خاصة أو التخزين معطّل) — استخدم النسخة الاحتياطية.'; }
 function saveState(){ if(state.restoring) return; try{ localStorage.setItem(STORE_KEY,snapshotText()); setSaveStatus(true); }catch(e){ setSaveStatus(false); } writeDisk(); }
 function applySnapshot(txt){
@@ -3241,7 +3194,7 @@ function applySnapshot(txt){
   state.seqOwnerGroup=s.seqOwnerGroup||(state.ownerGroups.length+1);
   state.settings=Object.assign({},state.settings,(s.settings&&typeof s.settings==='object')?s.settings:{}); if(!state.settings.capsV3){ state.settings.maxPerShop=3; state.settings.maxPerFlat=2; state.settings.capsV3=1; } if(!(state.settings.maxPerShop>0)) state.settings.maxPerShop=3; if(!(state.settings.maxPerFlat>0)) state.settings.maxPerFlat=2; state.settings.maxPer=Math.max(state.settings.maxPerShop,state.settings.maxPerFlat); /* قاعدة معتصم 2026-12-20: حد لكل نوع، إداري بلا شركاء قدر الإمكان وبحد أقصى 2 */ state.recon=s.recon||null;
   state.excludedHolders=Array.isArray(s.excludedHolders)?s.excludedHolders:[];
-  state.commitment=s.commitment||null; state.publicSeed=s.publicSeed||null; state.commitReveal=s.commitReveal||null;
+  state.commitment=s.commitment||null; state.publicSeed=s.publicSeed||null;
   state.holders.forEach(function(h){ parseTextWishes(h); });
   var chainMigrated=migrateAuditChain();
   state.running=false; state.stopFlag=false;
