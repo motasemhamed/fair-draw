@@ -196,8 +196,8 @@ details.panel summary{cursor:pointer;font-weight:900;font-size:1.05rem}
       <li>بعد الاعتماد يمكن إدارة المبادلات والتعويضات بين المساهمين دون المساس بالنتيجة الأصلية.</li>
     </ol>
     <div class="rowflex no-print">
-      <button class="btn btn-ghost" onclick="loadDemo()">تحميل بيانات تجريبية للاختبار</button>
-      <button class="btn btn-ghost" onclick="clearAll()">مسح كل البيانات</button>
+      <button class="btn btn-ghost" onclick="loadDemo()">🔒 تحميل بيانات تجريبية للاختبار</button>
+      <button class="btn btn-ghost" onclick="clearAll()">🔒 مسح كل البيانات</button>
     </div>
     <p class="small">البيانات التجريبية مثال صغير قابل للحل (5 وحدات و8 مساهمين، 460 سهمًا) لتجربة المحرك — ليست بيانات حقيقية، ويمكن مسحها في أي وقت.</p>
   </div>
@@ -280,9 +280,9 @@ details.panel summary{cursor:pointer;font-weight:900;font-size:1.05rem}
     <h3>حفظ البيانات</h3>
     <p class="small" id="save-status">يُحفظ كل تغيير تلقائيًا في هذا المتصفح على هذا الجهاز. إن نقلت الملف لمكان آخر أو فتحته من متصفح آخر فلن تظهر البيانات، فاستخدم النسخة الاحتياطية.</p>
     <div class="rowflex">
-      <button class="btn btn-ghost btn-sm" onclick="exportBackup()">⬇ تنزيل نسخة احتياطية (JSON)</button>
-      <label class="btn btn-ghost btn-sm" style="cursor:pointer">استعادة نسخة احتياطية<input type="file" id="file-backup" accept=".json" style="display:none"></label>
-      <button class="btn btn-sm" id="btn-disk" onclick="pickDiskFile()">اختيار ملف للحفظ على القرص</button>
+      <button class="btn btn-ghost btn-sm" onclick="exportBackup()">🔒 ⬇ تنزيل نسخة احتياطية (JSON)</button>
+      <label class="btn btn-ghost btn-sm" id="label-backup" style="cursor:pointer">🔒 استعادة نسخة احتياطية<input type="file" id="file-backup" accept=".json" style="display:none"></label>
+      <button class="btn btn-sm" id="btn-disk" onclick="pickDiskFile()">🔒 اختيار ملف للحفظ على القرص</button>
     </div>
     <p class="small" id="disk-status"></p>
   </div>
@@ -545,6 +545,7 @@ details.panel summary{cursor:pointer;font-weight:900;font-size:1.05rem}
 </main>
 </div>
 
+<div class="modal" id="modal-password"><div class="box"><h3>🔒 عملية مقفلة بكلمة سر</h3><p id="password-msg"></p><input type="password" id="password-input" autocomplete="current-password" style="width:100%;padding:.6rem;border:1px solid #cbd5e1;border-radius:.5rem;margin:.5rem 0" dir="ltr"><div class="rowflex"><button class="btn btn-primary" id="password-yes">فتح وتنفيذ</button><button class="btn btn-ghost" id="password-no">إلغاء</button></div></div></div>
 <div class="modal" id="modal-confirm"><div class="box"><h3>تأكيد</h3><p id="confirm-msg"></p><div class="rowflex"><button class="btn btn-primary" id="confirm-yes">متابعة</button><button class="btn btn-ghost" id="confirm-no">إلغاء</button></div></div></div>
 <div class="modal" id="modal-unit-detail"><div class="box"><div id="unit-detail-body"></div><button class="btn btn-ghost" onclick="closeModal('modal-unit-detail')">إغلاق</button></div></div>
 <div class="modal" id="modal-holder-detail"><div class="box"><div id="holder-detail-body"></div><button class="btn btn-ghost" onclick="closeModal('modal-holder-detail')">إغلاق</button></div></div>
@@ -563,7 +564,7 @@ var state = {
   settings: { split: true, shared: true, maxPer: 3, maxPerShop: 3, maxPerFlat: 2, capsV3: 1, seed: '' },
   running: false, stopFlag: false
 };
-var APP_VERSION = '3.19';
+var APP_VERSION = '3.20';
 var ALGO_VERSION = 'محرك القرعة العادلة: بناء احتمالي متعدد المحاولات بالبذرة بعدد محاولات ثابت مربوط في بصمة الالتزام، مع تحسين بمبادلات متساوية القيمة وإصلاح حدود الشركاء وتحقق مستقل دقيق الأسهم؛ الوحدة الكاملة أصلًا، حدود الشركاء تجاري 3 وإداري 2 ويفضل بلا شركاء، قاعدة المحلات أقل شركاء بلا تفضيل لحجم الأسهم، لا مجموعات ملاك وكل مسلسل مستقل، رغبات المساهمين أولوية بعد الحقوق الدقيقة والقيود الملزمة وقبل تقليل الاشتراك والتجزئة بلا وعد بتحقيق كل رغبة، الدخول بالمتبقي بعد سداد المديونية، القاعدة العامة للاختيار المتبادل لنفس الوحدة بنسبة حاكمة من نموذج الرغبات لأي مسلسلين اختار كل منهما الآخر، سحب واحد ونسخة واحدة تعتمد تلقائيًا بعد التحقق المستقل، ترتيب قانوني ثم خلط بالبذرة فلا أفضلية لترتيب المسلسلات، والبذرة نفسها بالبيانات والإعدادات وعدد المحاولات نفسها تعيد النتيجة نفسها على أي جهاز';
 
 /* عدد محاولات ثابت بدل المهلة الزمنية: ميزانية حتمية بحسب حجم العمل،
@@ -659,6 +660,37 @@ function askConfirm(msg){ return new Promise(function(res){ $('confirm-msg').tex
 $('confirm-yes').addEventListener('click', function(){ $('modal-confirm').classList.remove('open'); if(confirmResolve) confirmResolve(true); });
 $('confirm-no').addEventListener('click', function(){ $('modal-confirm').classList.remove('open'); if(confirmResolve) confirmResolve(false); });
 function closeModal(id){ $(id).classList.remove('open'); }
+/* قفل كلمة السر على خمسة أزرار فقط بأمر صاحب المشروع 2026-12-29:
+   تنزيل/استعادة النسخة الاحتياطية، اختيار ملف الحفظ على القرص،
+   تحميل البيانات التجريبية، مسح كل البيانات. لا يقفل الاستيراد ولا غيره،
+   ولا يتجاوز قفل السحب الواحد بعد الرقم أبدًا. كلمة السر نفسها غير مكتوبة
+   في الكود؛ المحفوظ بصمة SHA-256 مملّحة فقط. حد القفل: يمنع العبث العابر،
+   ومن يملك الملف يستطيع فحص الكود ومحاولة كسر البصمة. */
+var PW_SALT='e4fb58ba2c0aecffe970e142fd7466b0';
+var PW_HASH='e112d33cb6f0adb541f423521dd8bee4192c40db01f88c0c9c0179624c36efa8';
+var passwordResolve=null;
+function askPassword(action){
+  return new Promise(function(res){
+    $('password-msg').textContent='«'+action+'» عملية مقفلة. أدخل كلمة السر لتنفيذها.';
+    $('password-input').value='';
+    $('modal-password').classList.add('open');
+    passwordResolve=function(ok){ res(ok); };
+    setTimeout(function(){ try{$('password-input').focus();}catch(e){} },50);
+  });
+}
+function passwordDone(ok,action){
+  $('modal-password').classList.remove('open');
+  var entered=$('password-input').value; $('password-input').value='';
+  if(!ok){ audit('محاولة مقفلة مرفوضة — كلمة السر',action+': أُلغيت دون إدخال كلمة السر — لم ينفذ شيء'); toast('أُلغيت العملية المقفلة'); }
+  else if(sha256Hex(PW_SALT+'|'+entered)!==PW_HASH){ audit('محاولة مقفلة مرفوضة — كلمة السر',action+': كلمة سر خاطئة — رُفضت ولم ينفذ شيء'); toast('كلمة السر خاطئة — رُفضت العملية وسُجلت المحاولة'); ok=false; }
+  if(passwordResolve){ var r=passwordResolve; passwordResolve=null; r(ok); }
+}
+var passwordAction='';
+function guardPassword(action){ passwordAction=action; return askPassword(action); }
+$('password-yes').addEventListener('click',function(){ passwordDone(true,passwordAction); });
+$('password-no').addEventListener('click',function(){ passwordDone(false,passwordAction); });
+$('password-input').addEventListener('keydown',function(e){ if(e.key==='Enter') passwordDone(true,passwordAction); });
+
 
 /* ================= الوحدات ================= */
 function resetUnitForm(){ $('unit-form').reset(); $('u-id').value=''; $('unit-form-title').textContent='إضافة وحدة جديدة'; }
@@ -2800,7 +2832,7 @@ function manualReport(){
       '7) السحب الواحد: من صفحة «تشغيل القرعة» اضغط التشغيل مرة واحدة. المحرك يبحث بعدد محاولات ثابت، والنتيجة الوحيدة تعتمد تلقائيًا فور اجتيازها التحقق المستقل. لا نسخ متعددة ولا انتقاء ولا إعادة سحب بعد نتيجة صحيحة. زر الإيقاف يعني لا نتيجة ولا اعتماد.',
       '8) النتائج والتقارير: راجع النسخة المعتمدة في «النتائج»، وصدّر التقرير الرسمي PDF من «التقارير والتصدير»، وتقارير الضمانات من صفحتها، وانشر بصمة النتيجة على الجميع بعد السحب.',
       '9) المبادلات: بعد الاعتماد يمكن تسجيل مبادلة حصص متساوية الأسهم بين مساهمين بموافقتهما، ويحسب فرق القيمة ومستحقه قبل إنشاء الطلب، وتسجل حالة السداد يدويًا. المبادلة لا تغير نتيجة القرعة الأصلية أبدًا.',
-      '10) النسخ الاحتياطي والاستعادة: صدّر نسخة احتياطية من صفحة الاستيراد واحفظها في مكان آمن، واستعدها عند الحاجة قبل تثبيت البصمة وتوليد الرقم؛ فبعد توليد الرقم تقفل الاستعادة حماية للسحب الواحد. لا تحذف التطبيق قبل تصدير نسخة احتياطية حتى لا تضيع البيانات المحلية.'
+      '10) النسخ الاحتياطي والاستعادة: أزرار النسخ الاحتياطي والبيانات التجريبية ومسح كل البيانات مقفلة بكلمة سر المشغل (انظر درجات الأمان). صدّر نسخة احتياطية من صفحة الاستيراد واحفظها في مكان آمن، واستعدها عند الحاجة قبل تثبيت البصمة وتوليد الرقم؛ فبعد توليد الرقم تقفل الاستعادة حماية للسحب الواحد. لا تحذف التطبيق قبل تصدير نسخة احتياطية حتى لا تضيع البيانات المحلية.'
     ]},
     {h:'شرح الصفحات والوظائف',lines:[
       'لوحة التحكم: ملخص سريع لعدد المساهمين والوحدات والأسهم واكتمال التوزيع وحالة النسخة المعتمدة.',
@@ -2841,6 +2873,8 @@ function manualReport(){
       'حدود الأمان بصراحة: القفل داخل جهاز واحد لا يمنع مسح بيانات التطبيق أو استخدام جهاز آخر من البدء من الصفر؛ لذلك لا يكفي القفل وحده، والضمان العملي هو نشر البصمات خارج الجهاز أمام شهود قبل السحب وبصمة النتيجة بعده، فأي سحب ثانٍ يختلف عن المنشور ويكشف.',
       'تاريخ ووقت الجهاز وقت السحب يظهران في المحضر والتقارير بوصفهما توقيت جهاز المشغل، وهما قابلان للتغيير يدويًا فليسا إثباتًا وحدهما؛ الإثبات بالنشر الخارجي الموثق وتوقيع الشهود.',
       'إقرار المحضر وتوقيعات المشغل والشهود قبل السحب يوثقان أن القواعد المعلنة في هذا الكتيب والمحضر هي التي جرت بها القرعة: لا مجموعات ملاك، التسوية النسبية بصيغتها ومعاملها، حدود الشركاء، قاعدة المحلات، أولوية الرغبات، القاعدة العامة للاختيار المتبادل، والسحب الواحد بعدد محاولات ثابت.',
+      'قفل كلمة السر على خمسة أزرار فقط: تنزيل نسخة احتياطية (JSON)، استعادة نسخة احتياطية، اختيار ملف للحفظ على القرص، تحميل بيانات تجريبية للاختبار، ومسح كل البيانات. الضغط على أي منها يطلب كلمة سر المشغل أولًا؛ الصحيحة تنفذ العملية والخاطئة ترفض وتسجل في سجل التدقيق. الاستيراد وبقية الوظائف غير مقفلة، وكلمة السر لا تتجاوز قفل السحب الواحد بعد توليد الرقم أبدًا.',
+      'حد قفل كلمة السر بصراحة: كلمة السر نفسها غير مكتوبة في كود التطبيق بل بصمتها المملحة فقط، والقفل يمنع العبث العابر بيد من يمسك الهاتف، لكن من يملك ملف التطبيق يستطيع فحص الكود ومحاولة كسر البصمة بالتخمين، فلا يغني القفل عن حماية الهاتف نفسه وعن نشر البصمات خارج الجهاز أمام الشهود.',
       'جودة الحل ليست مضمونة الأمثلية المطلقة: المحرك بحث بعدد محاولات ثابت لا برهان أمثلية، وتقرير الأمثلية المستقل يقارنه بحلول مستقلة ويصرح إن وجد أفضل، والحقوق الدقيقة ثابتة في كل نتيجة معتمدة.'
     ]},
     {h:'أسئلة سريعة',lines:[
@@ -3200,6 +3234,7 @@ function renderAudit(){
 
 /* ================= بيانات تجريبية / مسح ================= */
 async function loadDemo(){
+  if(!(await guardPassword('تحميل بيانات تجريبية للاختبار'))) return;
   if(lockedRefuse('تحميل البيانات التجريبية')) return;
   if(state.units.length||state.holders.length){ if(!(await askConfirm('تحميل البيانات التجريبية يستبدل البيانات الحالية. متابعة؟'))) return; }
   state.units=[]; state.holders=[]; state.versions=[]; state.approvedId=null; state.swaps=[]; state.excludedHolders=[]; state.commitment=null; state.publicSeed=null; state.noResult=false;
@@ -3211,6 +3246,7 @@ async function loadDemo(){
   toast('تم تحميل البيانات التجريبية — الإجماليان متطابقان (460 سهمًا)'); renderAll();
 }
 async function clearAll(){
+  if(!(await guardPassword('مسح كل البيانات'))) return;
   if(lockedRefuse('مسح كل البيانات')) return;
   if(!(await askConfirm('سيتم مسح كل البيانات والنسخ والمبادلات في هذه الجلسة. متابعة؟'))) return;
   state.units=[]; state.holders=[]; state.versions=[]; state.approvedId=null; state.swaps=[]; state.audit=[]; state.excludedHolders=[]; state.commitment=null; state.publicSeed=null; state.noResult=false;
@@ -3258,7 +3294,13 @@ function applySnapshot(txt){
   if($('set-seed')) $('set-seed').value=st.seed;
   state.restoring=false;
 }
-function exportBackup(){ downloadBlob(snapshotText(),'قرعة-نسخة-احتياطية.json','application/json'); audit('نسخة احتياطية','تنزيل ملف JSON'); }
+async function exportBackup(){ if(!(await guardPassword('تنزيل نسخة احتياطية (JSON)'))) return; downloadBlob(snapshotText(),'قرعة-نسخة-احتياطية.json','application/json'); audit('نسخة احتياطية','تنزيل ملف JSON'); }
+var backupUnlocked=false;
+$('label-backup').addEventListener('click', async function(e){
+  if(backupUnlocked){ backupUnlocked=false; return; }
+  e.preventDefault();
+  if(await guardPassword('استعادة نسخة احتياطية')){ backupUnlocked=true; $('file-backup').click(); }
+});
 $('file-backup').addEventListener('change', async function(){
   var f=this.files[0]; this.value=''; if(!f) return;
   if(!(await askConfirm('سيتم استبدال كل البيانات الحالية بمحتوى النسخة الاحتياطية. متابعة؟'))) return;
@@ -3273,7 +3315,8 @@ function setDiskStatus(ok){
   if(!diskHandle){ e.textContent=''; return; }
   e.textContent= ok===false ? 'تعذرت الكتابة على الملف — أعد اختيار الملف.' : 'يُحفظ كل تغيير على القرص في الملف «'+diskHandle.name+'» — آخر حفظ '+nowStr();
 }
-function pickDiskFile(){
+async function pickDiskFile(){
+  if(!(await guardPassword('اختيار ملف للحفظ على القرص'))) return;
   if(!diskSupported()){ toast('هذا المتصفح لا يسمح بالكتابة المباشرة على القرص'); return; }
   window.showSaveFilePicker({suggestedName:'قرعة-بيانات.json',types:[{description:'بيانات القرعة',accept:{'application/json':['.json']}}]}).then(function(hd){
     diskHandle=hd; audit('ربط ملف على القرص',hd.name); writeDisk();
